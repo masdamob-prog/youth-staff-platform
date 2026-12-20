@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
-type StaffDocument = {
+export type StaffDocument = {
   id: string;
   user_id: string;
   title: string;

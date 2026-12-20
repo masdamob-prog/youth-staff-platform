@@ -51,7 +51,7 @@ export default async function DocumentsPage() {
   const { data: rows, error } = await supabase
     .from("staff_documents")
     .select(
-      "id, title, category, file_path, file_name, file_size, mime_type, created_at"
+      "id, user_id, title, category, file_path, file_name, file_size, mime_type, created_at"
     )
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
