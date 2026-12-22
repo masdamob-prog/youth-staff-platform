@@ -52,6 +52,7 @@ const sections = [
     description: "آخر إعلانات ومستجدات القطاع",
     icon: Megaphone,
     number: "04",
+    href: "/dashboard/announcements",
   },
   {
     title: "المراسلات",

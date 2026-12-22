@@ -7,12 +7,15 @@ import {
   updateStaffAccount,
 } from "@/actions/admin";
 import Link from "next/link";
+import AnnouncementManager from "@/components/AnnouncementManager";
 import {
   ArrowRight,
   UserPlus,
   Users,
   ClipboardCheck,
   UserCog,
+  Megaphone,
+  ChevronDown,
 } from "lucide-react";
 
 const roles = [
@@ -31,7 +34,6 @@ const statuses = [
 export default async function AdminPage() {
   const supabase = await createClient();
 
-  // التحقق من جلسة المستخدم
   const {
     data: { user },
     error: authError,
@@ -44,7 +46,6 @@ export default async function AdminPage() {
 
   if (!user) redirect("/login");
 
-  // التحقق من صلاحيات مسؤول المنصة
   const { data: me, error: meError } = await supabase
     .from("profiles")
     .select("role,status")
@@ -66,14 +67,12 @@ export default async function AdminPage() {
     return <div>حالة الحساب: {me.status}</div>;
   }
 
-  // جلب طلبات التسجيل المعلقة
   const { data: pending } = await supabase
     .from("profiles")
     .select("id,full_name,email,phone,job_title,created_at")
     .eq("status", "pending")
     .order("created_at", { ascending: false });
 
-  // جلب جميع الإطارات
   const { data: staff, error: staffError } = await supabase
     .from("profiles")
     .select("id,full_name,email,phone,role,status,created_at")
@@ -83,7 +82,6 @@ export default async function AdminPage() {
   console.log("STAFF DATA:", staff);
   console.log("STAFF ERROR:", staffError);
 
-  // حساب الحسابات المفعلة
   const { count } = await supabase
     .from("profiles")
     .select("*", { count: "exact", head: true })
@@ -102,7 +100,9 @@ export default async function AdminPage() {
         <div className="dash-welcome">
           <span>الإدارة المركزية</span>
           <h1>إدارة الإطارات والحسابات</h1>
-          <p>مراجعة طلبات التسجيل وإنشاء وإدارة حسابات الإطارات.</p>
+          <p>
+            مراجعة طلبات التسجيل وإنشاء وإدارة حسابات الإطارات.
+          </p>
         </div>
 
         <div className="admin-stats">
@@ -186,7 +186,9 @@ export default async function AdminPage() {
           </h2>
 
           {!pending?.length ? (
-            <p className="empty">لا توجد طلبات معلقة حالياً.</p>
+            <p className="empty">
+              لا توجد طلبات معلقة حالياً.
+            </p>
           ) : (
             <div className="request-list">
               {pending.map((p) => (
@@ -217,14 +219,14 @@ export default async function AdminPage() {
                       </select>
 
                       <input
-  type="hidden"
-  name="decision"
-  value="approve"
-/>
+                        type="hidden"
+                        name="decision"
+                        value="approve"
+                      />
 
-<button className="approve">
-  قبول
-</button>
+                      <button className="approve">
+                        قبول
+                      </button>
                     </form>
 
                     <form action={reviewRegistration}>
@@ -235,14 +237,14 @@ export default async function AdminPage() {
                       />
 
                       <input
-  type="hidden"
-  name="decision"
-  value="reject"
-/>
+                        type="hidden"
+                        name="decision"
+                        value="reject"
+                      />
 
-<button className="reject">
-  رفض
-</button>
+                      <button className="reject">
+                        رفض
+                      </button>
                     </form>
                   </div>
                 </article>
@@ -251,14 +253,73 @@ export default async function AdminPage() {
           )}
         </section>
 
-        {/* جميع الإطارات */}
-        <section className="admin-box">
-          <h2>
-            <Users /> جميع الإطارات
-          </h2>
+        {/* جميع الإطارات - قسم قابل للطي */}
+        <details className="admin-box staff-collapsible">
+          <summary
+            style={{
+              cursor: "pointer",
+              listStyle: "none",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "12px",
+            }}
+          >
+            <h2 style={{ margin: 0 }}>
+              <Users /> جميع الإطارات
+              <span
+                style={{
+                  fontSize: "12px",
+                  color: "#079b91",
+                  marginRight: "8px",
+                }}
+              >
+                ({staff?.length ?? 0})
+              </span>
+            </h2>
+
+            <ChevronDown
+              size={22}
+              className="staff-chevron"
+              style={{
+                color: "#079b91",
+                flexShrink: 0,
+              }}
+            />
+          </summary>
+
+          <style>{`
+            .staff-collapsible {
+              overflow: hidden;
+            }
+
+            .staff-collapsible > summary {
+              outline: none;
+            }
+
+            .staff-collapsible > summary::-webkit-details-marker {
+              display: none;
+            }
+
+            .staff-collapsible[open] > summary {
+              padding-bottom: 20px;
+              border-bottom: 1px solid #e8efeb;
+              margin-bottom: 18px;
+            }
+
+            .staff-collapsible .staff-chevron {
+              transition: transform .2s ease;
+            }
+
+            .staff-collapsible[open] .staff-chevron {
+              transform: rotate(180deg);
+            }
+          `}</style>
 
           {!staff?.length ? (
-            <p className="empty">لا توجد حسابات إطارات حالياً.</p>
+            <p className="empty">
+              لا توجد حسابات إطارات حالياً.
+            </p>
           ) : (
             <div className="request-list">
               {staff.map((p) => (
@@ -327,6 +388,19 @@ export default async function AdminPage() {
               ))}
             </div>
           )}
+        </details>
+
+        {/* إدارة الإعلانات */}
+        <section className="admin-box">
+          <h2>
+            <Megaphone /> إدارة الإعلانات
+          </h2>
+
+          <p className="muted tiny">
+            إنشاء الإعلانات وتعديلها ونشرها وإدارة المسودات.
+          </p>
+
+          <AnnouncementManager />
         </section>
       </section>
     </main>
