@@ -1,17 +1,16 @@
-
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import {
-  Megaphone,
-  Plus,
+  ImagePlus,
   Pencil,
   Trash2,
-  Send,
-  FileEdit,
-  LoaderCircle,
+  Eye,
+  EyeOff,
+  Plus,
   X,
-  CalendarDays,
+  Megaphone,
+  LoaderCircle,
   Home,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -22,27 +21,52 @@ type Announcement = {
   content: string;
   is_published: boolean;
   show_on_homepage: boolean;
+  image_path: string | null;
   published_at: string | null;
   created_at: string;
 };
 
 export default function AnnouncementManager() {
+  const supabase = createClient();
+
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [showOnHomepage, setShowOnHomepage] = useState(false);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [currentImagePath, setCurrentImagePath] = useState<string | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  const [loading, setLoading] = useState(false);
+  const [loadingList, setLoadingList] = useState(true);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  const supabase = createClient();
+  const imageUrl = (path: string) =>
+    supabase.storage.from("announcement-images").getPublicUrl(path).data
+      .publicUrl;
+
+  useEffect(() => {
+    loadAnnouncements();
+  }, []);
+
+  useEffect(() => {
+    if (!imageFile) {
+      setPreviewUrl(null);
+      return;
+    }
+
+    const url = URL.createObjectURL(imageFile);
+    setPreviewUrl(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile]);
 
   async function loadAnnouncements() {
-    setLoading(true);
-    setError("");
+    setLoadingList(true);
 
     const { data, error } = await supabase
       .from("announcements")
@@ -55,107 +79,185 @@ export default function AnnouncementManager() {
       setAnnouncements((data || []) as Announcement[]);
     }
 
-    setLoading(false);
+    setLoadingList(false);
   }
-
-  useEffect(() => {
-    loadAnnouncements();
-  }, []);
 
   function resetForm() {
     setTitle("");
     setContent("");
     setShowOnHomepage(false);
     setEditingId(null);
-  }
-
-  function startEditing(item: Announcement) {
-    setEditingId(item.id);
-    setTitle(item.title);
-    setContent(item.content);
-    setShowOnHomepage(item.show_on_homepage ?? false);
+    setImageFile(null);
+    setCurrentImagePath(null);
+    setRemoveImage(false);
+    setPreviewUrl(null);
     setMessage("");
     setError("");
-
-    document
-      .getElementById("announcement-form")
-      ?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function handleImageChange(file: File | null) {
+    setError("");
+
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      setError("يرجى اختيار صورة بصيغة JPG أو PNG أو WEBP.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.");
+      return;
+    }
+
+    setImageFile(file);
+    setRemoveImage(false);
+  }
+
+  async function uploadImage(file: File, userId: string) {
+    const safeName = file.name
+      .replace(/[^a-zA-Z0-9._-]/g, "-")
+      .toLowerCase();
+
+    const path = `${userId}/${crypto.randomUUID()}-${safeName}`;
+
+    const { error } = await supabase.storage
+      .from("announcement-images")
+      .upload(path, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type,
+      });
+
+    if (error) throw error;
+
+    return path;
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+
+    setError("");
+    setMessage("");
 
     if (!title.trim() || !content.trim()) {
       setError("يرجى إدخال عنوان الإعلان ومحتواه.");
       return;
     }
 
-    setSaving(true);
-    setError("");
-    setMessage("");
+    setLoading(true);
 
-    if (editingId) {
-      const { error } = await supabase
-        .from("announcements")
-        .update({
-          title: title.trim(),
-          content: content.trim(),
-          show_on_homepage: showOnHomepage,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", editingId);
+    let uploadedPath: string | null = null;
 
-      if (error) {
-        setError("تعذر تعديل الإعلان: " + error.message);
-      } else {
-        resetForm();
-        setMessage("تم حفظ تعديلات الإعلان بنجاح.");
-        await loadAnnouncements();
-      }
-    } else {
+    try {
       const {
         data: { user },
+        error: userError,
       } = await supabase.auth.getUser();
 
-      if (!user) {
-        setError("انتهت جلسة تسجيل الدخول. يرجى تسجيل الدخول مجدداً.");
-        setSaving(false);
-        return;
+      if (userError || !user) {
+        throw new Error("يجب تسجيل الدخول أولاً.");
       }
 
-      const { error } = await supabase
-        .from("announcements")
-        .insert({
-          title: title.trim(),
-          content: content.trim(),
-          created_by: user.id,
-          is_published: false,
-          show_on_homepage: showOnHomepage,
-        });
+      let nextImagePath = currentImagePath;
 
-      if (error) {
-        setError("تعذر إنشاء الإعلان: " + error.message);
+      if (imageFile) {
+        uploadedPath = await uploadImage(imageFile, user.id);
+        nextImagePath = uploadedPath;
+      } else if (removeImage) {
+        nextImagePath = null;
+      }
+
+      if (editingId) {
+        const { error: updateError } = await supabase
+          .from("announcements")
+          .update({
+            title: title.trim(),
+            content: content.trim(),
+            show_on_homepage: showOnHomepage,
+            image_path: nextImagePath,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", editingId);
+
+        if (updateError) throw updateError;
+
+        if (
+          currentImagePath &&
+          currentImagePath !== nextImagePath
+        ) {
+          await supabase.storage
+            .from("announcement-images")
+            .remove([currentImagePath]);
+        }
+
+        setMessage("تم تحديث الإعلان بنجاح.");
       } else {
-        resetForm();
-        setMessage("تم إنشاء الإعلان وحفظه كمسودة.");
-        await loadAnnouncements();
-      }
-    }
+        const { error: insertError } = await supabase
+          .from("announcements")
+          .insert({
+            title: title.trim(),
+            content: content.trim(),
+            created_by: user.id,
+            is_published: false,
+            show_on_homepage: showOnHomepage,
+            image_path: nextImagePath,
+          });
 
-    setSaving(false);
+        if (insertError) throw insertError;
+
+        setMessage("تم إنشاء الإعلان بنجاح.");
+      }
+
+      resetForm();
+      await loadAnnouncements();
+    } catch (err) {
+      if (uploadedPath) {
+        await supabase.storage
+          .from("announcement-images")
+          .remove([uploadedPath]);
+      }
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "حدث خطأ أثناء حفظ الإعلان."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function editAnnouncement(item: Announcement) {
+    setEditingId(item.id);
+    setTitle(item.title);
+    setContent(item.content);
+    setShowOnHomepage(item.show_on_homepage ?? false);
+    setCurrentImagePath(item.image_path);
+    setImageFile(null);
+    setRemoveImage(false);
+    setPreviewUrl(null);
+    setMessage("");
+    setError("");
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function togglePublish(item: Announcement) {
-    const nextPublished = !item.is_published;
+    setError("");
+    setMessage("");
+
+    const nextStatus = !item.is_published;
 
     const { error } = await supabase
       .from("announcements")
       .update({
-        is_published: nextPublished,
-        published_at: nextPublished
+        is_published: nextStatus,
+        published_at: nextStatus
           ? new Date().toISOString()
           : null,
-        updated_at: new Date().toISOString(),
       })
       .eq("id", item.id);
 
@@ -165,567 +267,607 @@ export default function AnnouncementManager() {
     }
 
     setMessage(
-      nextPublished
+      nextStatus
         ? "تم نشر الإعلان بنجاح."
-        : "تم إلغاء نشر الإعلان وإعادته إلى المسودات."
+        : "تم إلغاء نشر الإعلان."
     );
 
     await loadAnnouncements();
   }
 
-  async function deleteAnnouncement(id: string) {
+  async function deleteAnnouncement(item: Announcement) {
     const confirmed = window.confirm(
-      "هل أنت متأكد من حذف هذا الإعلان نهائياً؟"
+      "هل أنت متأكد من حذف هذا الإعلان؟"
     );
 
     if (!confirmed) return;
 
-    setDeleting(id);
     setError("");
     setMessage("");
 
     const { error } = await supabase
       .from("announcements")
       .delete()
-      .eq("id", id);
+      .eq("id", item.id);
 
     if (error) {
       setError("تعذر حذف الإعلان: " + error.message);
-    } else {
-      setMessage("تم حذف الإعلان بنجاح.");
-      setAnnouncements((current) =>
-        current.filter((item) => item.id !== id)
-      );
-
-      if (editingId === id) resetForm();
+      return;
     }
 
-    setDeleting(null);
+    if (item.image_path) {
+      await supabase.storage
+        .from("announcement-images")
+        .remove([item.image_path]);
+    }
+
+    setMessage("تم حذف الإعلان بنجاح.");
+    await loadAnnouncements();
   }
 
-  function formatDate(date: string) {
-    return new Intl.DateTimeFormat("ar-DZ", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    }).format(new Date(date));
-  }
+  const selectedImage =
+    previewUrl ||
+    (!removeImage && currentImagePath
+      ? imageUrl(currentImagePath)
+      : null);
 
   return (
     <section className="announcement-manager" dir="rtl">
-      <style>{`
+      <style jsx>{`
         .announcement-manager {
-          color: #24352e;
-          font-family: inherit;
+          color: #183b43;
         }
 
-        .announcement-manager * {
+        .am-heading {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin-bottom: 22px;
+        }
+
+        .am-heading-icon {
+          width: 46px;
+          height: 46px;
+          border-radius: 14px;
+          display: grid;
+          place-items: center;
+          background: #e6f5f3;
+          color: #079b91;
+        }
+
+        .am-heading h2 {
+          margin: 0;
+          font-size: 21px;
+          font-weight: 800;
+        }
+
+        .am-heading p {
+          margin: 5px 0 0;
+          color: #71858a;
+          font-size: 13px;
+        }
+
+        .am-form {
+          background: #fff;
+          border: 1px solid #e4edee;
+          border-radius: 18px;
+          padding: 22px;
+          margin-bottom: 26px;
+        }
+
+        .am-form h3 {
+          margin: 0 0 20px;
+          font-size: 17px;
+          font-weight: 800;
+        }
+
+        .am-field {
+          margin-bottom: 17px;
+        }
+
+        .am-field label {
+          display: block;
+          margin-bottom: 8px;
+          font-size: 13px;
+          font-weight: 700;
+        }
+
+        .am-field input,
+        .am-field textarea {
+          width: 100%;
           box-sizing: border-box;
+          border: 1px solid #dce7e8;
+          border-radius: 11px;
+          padding: 12px 14px;
+          font: inherit;
+          font-size: 14px;
+          outline: none;
+          background: #fbfdfd;
         }
 
-        .announcement-manager .announcement-form {
-          background: #f8faf8;
-          border: 1px solid #e9eee9;
-          border-radius: 16px;
-          padding: 20px;
-          margin-bottom: 25px;
+        .am-field input:focus,
+        .am-field textarea:focus {
+          border-color: #079b91;
+          box-shadow: 0 0 0 3px #079b9118;
         }
 
-        .announcement-manager .form-heading {
+        .am-field textarea {
+          min-height: 125px;
+          resize: vertical;
+          line-height: 1.8;
+        }
+
+        .am-image-box {
+          border: 1px dashed #b9cecf;
+          border-radius: 14px;
+          padding: 16px;
+          background: #f9fcfc;
+        }
+
+        .am-image-preview {
+          width: 100%;
+          max-height: 240px;
+          object-fit: cover;
+          border-radius: 11px;
+          margin-bottom: 12px;
+        }
+
+        .am-image-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 9px;
+          align-items: center;
+        }
+
+        .am-file-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          background: #e7f5f3;
+          color: #087d76;
+          padding: 10px 14px;
+          border-radius: 10px;
+          cursor: pointer;
+          font-size: 13px;
+          font-weight: 700;
+        }
+
+        .am-file-label input {
+          display: none;
+        }
+
+        .am-remove-image {
+          border: 0;
+          background: #fff0f0;
+          color: #c24141;
+          padding: 10px 13px;
+          border-radius: 10px;
+          cursor: pointer;
+          font: inherit;
+          font-size: 13px;
+        }
+
+        .am-check {
           display: flex;
           align-items: center;
           gap: 10px;
-          color: #174c3b;
-          margin-bottom: 18px;
-          font-weight: 800;
-          font-size: 16px;
-        }
-
-        .announcement-manager .form-group {
-          margin-bottom: 15px;
-        }
-
-        .announcement-manager label {
-          display: block;
+          padding: 13px;
+          border-radius: 11px;
+          background: #f3f8f8;
           font-size: 13px;
           font-weight: 700;
-          color: #405348;
-          margin-bottom: 8px;
-        }
-
-        .announcement-manager input:not([type="checkbox"]),
-        .announcement-manager textarea {
-          width: 100%;
-          border: 1px solid #dfe8e0;
-          background: #fff;
-          border-radius: 10px;
-          padding: 12px 14px;
-          font: inherit;
-          font-size: 13px;
-          color: #24352e;
-          outline: none;
-          transition: border-color .2s, box-shadow .2s;
-        }
-
-        .announcement-manager input:focus,
-        .announcement-manager textarea:focus {
-          border-color: #279477;
-          box-shadow: 0 0 0 3px rgba(39,148,119,.09);
-        }
-
-        .announcement-manager textarea {
-          min-height: 140px;
-          resize: vertical;
-          line-height: 1.9;
-        }
-
-        .announcement-manager .homepage-option {
-          display: flex;
-          align-items: flex-start;
-          gap: 11px;
-          padding: 14px;
-          margin: 5px 0 18px;
-          border: 1px solid #dcebe2;
-          background: #f0f8f3;
-          border-radius: 12px;
           cursor: pointer;
         }
 
-        .announcement-manager .homepage-option input {
-          width: 18px;
-          height: 18px;
-          margin: 2px 0 0;
-          accent-color: #16805c;
-          cursor: pointer;
-          flex-shrink: 0;
+        .am-check input {
+          width: 17px;
+          height: 17px;
+          accent-color: #079b91;
         }
 
-        .announcement-manager .homepage-option label {
-          margin: 0;
-          cursor: pointer;
-          color: #174c3b;
-          font-size: 13px;
-          font-weight: 800;
-        }
-
-        .announcement-manager .homepage-option small {
-          display: block;
-          color: #718078;
-          font-size: 11px;
-          font-weight: 400;
-          line-height: 1.8;
-          margin-top: 5px;
-        }
-
-        .announcement-manager .form-actions {
+        .am-actions {
           display: flex;
           gap: 10px;
           flex-wrap: wrap;
-          align-items: center;
+          margin-top: 20px;
         }
 
-        .announcement-manager button {
-          font-family: inherit;
-          cursor: pointer;
-        }
-
-        .announcement-manager button:disabled {
-          opacity: .6;
-          cursor: not-allowed;
-        }
-
-        .announcement-manager .save-button {
+        .am-primary,
+        .am-cancel {
           border: 0;
           border-radius: 10px;
-          padding: 11px 18px;
-          background: #174c3b;
-          color: white;
+          padding: 12px 19px;
+          font: inherit;
           font-size: 13px;
           font-weight: 700;
+          cursor: pointer;
           display: inline-flex;
           align-items: center;
           justify-content: center;
           gap: 8px;
         }
 
-        .announcement-manager .save-button:hover {
-          background: #10392d;
+        .am-primary {
+          background: #079b91;
+          color: white;
         }
 
-        .announcement-manager .cancel-button {
-          border: 1px solid #e2e8e2;
+        .am-primary:disabled {
+          opacity: .6;
+          cursor: wait;
+        }
+
+        .am-cancel {
+          background: #edf2f3;
+          color: #52686c;
+        }
+
+        .am-message {
+          padding: 12px 14px;
           border-radius: 10px;
-          padding: 10px 15px;
-          background: white;
-          color: #64746a;
+          margin-bottom: 14px;
           font-size: 13px;
-          display: inline-flex;
-          align-items: center;
-          gap: 7px;
         }
 
-        .announcement-manager .announcement-list {
+        .am-success {
+          background: #eaf8f0;
+          color: #167044;
+        }
+
+        .am-error {
+          background: #fff0f0;
+          color: #b42323;
+        }
+
+        .am-list-title {
+          font-size: 17px;
+          font-weight: 800;
+          margin: 0 0 15px;
+        }
+
+        .am-list {
           display: grid;
-          gap: 13px;
+          gap: 14px;
         }
 
-        .announcement-manager .announcement-item {
-          border: 1px solid #e9eee9;
+        .am-card {
           background: white;
-          border-radius: 14px;
+          border: 1px solid #e5eded;
+          border-radius: 15px;
+          overflow: hidden;
+        }
+
+        .am-card-image {
+          width: 100%;
+          max-height: 190px;
+          object-fit: cover;
+          display: block;
+        }
+
+        .am-card-body {
           padding: 17px;
+        }
+
+        .am-card-top {
           display: flex;
           align-items: flex-start;
           justify-content: space-between;
-          gap: 15px;
+          gap: 12px;
         }
 
-        .announcement-manager .announcement-info {
-          min-width: 0;
-          flex: 1;
-        }
-
-        .announcement-manager .announcement-info h3 {
-          color: #174c3b;
-          font-size: 15px;
+        .am-card h4 {
+          margin: 0 0 8px;
+          font-size: 16px;
           font-weight: 800;
-          margin: 0 0 9px;
-          line-height: 1.7;
         }
 
-        .announcement-manager .announcement-info p {
-          color: #748078;
-          font-size: 12px;
-          line-height: 1.9;
-          margin: 0 0 12px;
+        .am-card p {
+          margin: 0;
+          color: #6e8185;
+          font-size: 13px;
+          line-height: 1.8;
           white-space: pre-wrap;
-          overflow-wrap: anywhere;
         }
 
-        .announcement-manager .announcement-meta {
+        .am-badges {
           display: flex;
-          align-items: center;
-          gap: 7px;
-          color: #929c94;
-          font-size: 11px;
           flex-wrap: wrap;
+          gap: 7px;
+          margin-top: 13px;
         }
 
-        .announcement-manager .status-badge {
-          display: inline-flex;
-          align-items: center;
+        .am-badge {
           border-radius: 20px;
           padding: 5px 10px;
-          font-size: 10px;
-          font-weight: 800;
-          margin-bottom: 10px;
-          margin-left: 5px;
+          font-size: 11px;
+          font-weight: 700;
+          background: #eef2f3;
+          color: #53676b;
         }
 
-        .announcement-manager .published {
-          color: #18734d;
-          background: #eaf6ef;
+        .am-badge.published {
+          background: #e7f7ed;
+          color: #16804a;
         }
 
-        .announcement-manager .draft {
-          color: #8b713a;
-          background: #f8f2e5;
+        .am-badge.home {
+          background: #e7f4fb;
+          color: #176b98;
         }
 
-        .announcement-manager .homepage-badge {
-          color: #176b53;
-          background: #e8f5ef;
-        }
-
-        .announcement-manager .hidden-homepage-badge {
-          color: #777f79;
-          background: #f0f2f0;
-        }
-
-        .announcement-manager .item-actions {
+        .am-card-actions {
           display: flex;
           flex-wrap: wrap;
-          align-items: center;
-          justify-content: flex-end;
-          gap: 7px;
-          flex-shrink: 0;
+          gap: 8px;
+          margin-top: 16px;
+          padding-top: 13px;
+          border-top: 1px solid #edf1f1;
         }
 
-        .announcement-manager .action-button {
-          border: 1px solid #e7ece7;
-          background: #fff;
-          color: #53665a;
-          border-radius: 9px;
-          padding: 8px 10px;
+        .am-small-btn {
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          font-size: 11px;
-          font-weight: 700;
-        }
-
-        .announcement-manager .publish-button {
-          color: #18734d;
-          border-color: #d7ebdd;
-          background: #f3faf5;
-        }
-
-        .announcement-manager .delete-button {
-          color: #a34d43;
-          border-color: #f0dfdc;
-          background: #fff8f7;
-        }
-
-        .announcement-manager .notice {
-          padding: 11px 14px;
-          border-radius: 10px;
+          border: 0;
+          border-radius: 8px;
+          padding: 8px 11px;
+          font: inherit;
           font-size: 12px;
-          line-height: 1.8;
-          margin-bottom: 15px;
+          font-weight: 700;
+          cursor: pointer;
+          background: #eef5f5;
+          color: #31575b;
         }
 
-        .announcement-manager .success-notice {
-          background: #edf8f0;
-          color: #23734a;
+        .am-small-btn.publish {
+          background: #e8f7ef;
+          color: #16804a;
         }
 
-        .announcement-manager .error-notice {
-          background: #fff1ef;
-          color: #a34d43;
+        .am-small-btn.delete {
+          background: #fff0f0;
+          color: #c24141;
         }
 
-        .announcement-manager .empty-state {
+        .am-empty {
+          padding: 35px 15px;
           text-align: center;
-          color: #89968d;
-          padding: 30px 15px;
-          background: #f8faf8;
-          border: 1px dashed #dce6dd;
-          border-radius: 13px;
-          font-size: 13px;
+          color: #819397;
+          background: #f8fbfb;
+          border-radius: 14px;
+          font-size: 14px;
         }
 
-        .announcement-manager .empty-state svg {
-          margin-bottom: 10px;
-          color: #91aa98;
-        }
+        @media (max-width: 600px) {
+          .am-form {
+            padding: 15px;
+          }
 
-        .announcement-manager .loading-state {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 10px;
-          color: #718078;
-          padding: 25px;
-          font-size: 13px;
-        }
-
-        @media (max-width: 650px) {
-          .announcement-manager .announcement-item {
+          .am-card-top {
             flex-direction: column;
-          }
-
-          .announcement-manager .item-actions {
-            justify-content: flex-start;
-            width: 100%;
-          }
-
-          .announcement-manager .action-button {
-            flex: 1;
-            justify-content: center;
           }
         }
       `}</style>
 
-      <div id="announcement-form" className="announcement-form">
-        <div className="form-heading">
-          {editingId ? <Pencil size={19} /> : <Plus size={20} />}
+      <div className="am-heading">
+        <div className="am-heading-icon">
+          <Megaphone size={23} />
+        </div>
+        <div>
+          <h2>إدارة الإعلانات</h2>
+          <p>إنشاء الإعلانات ونشرها والتحكم في ظهورها.</p>
+        </div>
+      </div>
+
+      {message && (
+        <div className="am-message am-success">{message}</div>
+      )}
+
+      {error && (
+        <div className="am-message am-error">{error}</div>
+      )}
+
+      <form className="am-form" onSubmit={handleSubmit}>
+        <h3>
           {editingId ? "تعديل الإعلان" : "إنشاء إعلان جديد"}
+        </h3>
+
+        <div className="am-field">
+          <label>عنوان الإعلان</label>
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="أدخل عنوان الإعلان"
+            required
+          />
         </div>
 
-        {message && (
-          <div className="notice success-notice">{message}</div>
-        )}
+        <div className="am-field">
+          <label>محتوى الإعلان</label>
+          <textarea
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder="اكتب تفاصيل الإعلان هنا..."
+            required
+          />
+        </div>
 
-        {error && (
-          <div className="notice error-notice">{error}</div>
-        )}
+        <div className="am-field">
+          <label>صورة الإعلان</label>
 
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label htmlFor="announcement-title">عنوان الإعلان</label>
-            <input
-              id="announcement-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="أدخل عنوان الإعلان..."
-              maxLength={200}
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="announcement-content">محتوى الإعلان</label>
-            <textarea
-              id="announcement-content"
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="اكتب تفاصيل الإعلان هنا..."
-              required
-            />
-          </div>
-
-          <div className="homepage-option">
-            <input
-              id="show-on-homepage"
-              type="checkbox"
-              checked={showOnHomepage}
-              onChange={(e) => setShowOnHomepage(e.target.checked)}
-            />
-
-            <label htmlFor="show-on-homepage">
-              <span>
-                <Home
-                  size={15}
-                  style={{
-                    display: "inline",
-                    verticalAlign: "middle",
-                    marginLeft: "5px",
-                  }}
-                />
-                عرض الإعلان في الصفحة الرئيسية
-              </span>
-
-              <small>
-                عند تفعيل هذا الخيار ونشر الإعلان، سيظهر للزوار قبل تسجيل الدخول.
-              </small>
-            </label>
-          </div>
-
-          <div className="form-actions">
-            <button
-              className="save-button"
-              type="submit"
-              disabled={saving}
-            >
-              {saving ? (
-                <LoaderCircle size={16} className="animate-spin" />
-              ) : editingId ? (
-                <FileEdit size={16} />
-              ) : (
-                <Plus size={17} />
-              )}
-
-              {saving
-                ? "جارٍ الحفظ..."
-                : editingId
-                  ? "حفظ التعديلات"
-                  : "حفظ كمسودة"}
-            </button>
-
-            {editingId && (
-              <button
-                type="button"
-                className="cancel-button"
-                onClick={resetForm}
-              >
-                <X size={15} />
-                إلغاء التعديل
-              </button>
+          <div className="am-image-box">
+            {selectedImage && (
+              <img
+                src={selectedImage}
+                alt="معاينة صورة الإعلان"
+                className="am-image-preview"
+              />
             )}
+
+            <div className="am-image-actions">
+              <label className="am-file-label">
+                <ImagePlus size={17} />
+                {selectedImage ? "اختيار صورة أخرى" : "إضافة صورة"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) =>
+                    handleImageChange(e.target.files?.[0] || null)
+                  }
+                />
+              </label>
+
+              {selectedImage && (
+                <button
+                  type="button"
+                  className="am-remove-image"
+                  onClick={() => {
+                    setImageFile(null);
+                    setRemoveImage(true);
+                    setCurrentImagePath(null);
+                    setPreviewUrl(null);
+                  }}
+                >
+                  <X size={15} />
+                  إزالة الصورة
+                </button>
+              )}
+            </div>
+
+            <p style={{ marginTop: 10, fontSize: 12, color: "#829396" }}>
+              الصيغ المقبولة: JPG وPNG وWEBP، بحد أقصى 5 ميغابايت.
+            </p>
           </div>
-        </form>
-      </div>
+        </div>
 
-      <div className="form-heading">
-        <Megaphone size={20} />
-        قائمة الإعلانات ({announcements.length})
-      </div>
+        <label className="am-check">
+          <input
+            type="checkbox"
+            checked={showOnHomepage}
+            onChange={(e) => setShowOnHomepage(e.target.checked)}
+          />
+          <Home size={17} />
+          إظهار هذا الإعلان في الصفحة الرئيسية قبل تسجيل الدخول
+        </label>
 
-      {loading ? (
-        <div className="loading-state">
-          <LoaderCircle size={19} />
-          جارٍ تحميل الإعلانات...
+        <div className="am-actions">
+          <button
+            type="submit"
+            className="am-primary"
+            disabled={loading}
+          >
+            {loading ? (
+              <LoaderCircle size={17} className="animate-spin" />
+            ) : editingId ? (
+              <Pencil size={17} />
+            ) : (
+              <Plus size={18} />
+            )}
+
+            {loading
+              ? "جارٍ الحفظ..."
+              : editingId
+                ? "حفظ التعديلات"
+                : "إنشاء الإعلان"}
+          </button>
+
+          {editingId && (
+            <button
+              type="button"
+              className="am-cancel"
+              onClick={resetForm}
+            >
+              إلغاء التعديل
+            </button>
+          )}
+        </div>
+      </form>
+
+      <h3 className="am-list-title">الإعلانات المسجلة</h3>
+
+      {loadingList ? (
+        <div className="am-empty">
+          <LoaderCircle size={22} className="animate-spin" />
+          <p>جارٍ تحميل الإعلانات...</p>
         </div>
       ) : announcements.length === 0 ? (
-        <div className="empty-state">
-          <Megaphone size={30} />
-          <div>لا توجد إعلانات حالياً.</div>
-          <small>أنشئ إعلانك الأول من النموذج أعلاه.</small>
+        <div className="am-empty">
+          لا توجد إعلانات حتى الآن.
         </div>
       ) : (
-        <div className="announcement-list">
+        <div className="am-list">
           {announcements.map((item) => (
-            <article className="announcement-item" key={item.id}>
-              <div className="announcement-info">
-                <span
-                  className={`status-badge ${
-                    item.is_published ? "published" : "draft"
-                  }`}
-                >
-                  {item.is_published ? "منشور" : "مسودة"}
-                </span>
+            <article className="am-card" key={item.id}>
+              {item.image_path && (
+                <img
+                  src={imageUrl(item.image_path)}
+                  alt={item.title}
+                  className="am-card-image"
+                />
+              )}
 
-                <span
-                  className={`status-badge ${
-                    item.show_on_homepage
-                      ? "homepage-badge"
-                      : "hidden-homepage-badge"
-                  }`}
-                >
-                  <Home
-                    size={11}
-                    style={{
-                      display: "inline",
-                      verticalAlign: "middle",
-                      marginLeft: "4px",
-                    }}
-                  />
-                  {item.show_on_homepage
-                    ? "مخصص للرئيسية"
-                    : "غير معروض في الرئيسية"}
-                </span>
-
-                <h3>{item.title}</h3>
-                <p>{item.content}</p>
-
-                <div className="announcement-meta">
-                  <CalendarDays size={13} />
-                  {formatDate(item.created_at)}
+              <div className="am-card-body">
+                <div className="am-card-top">
+                  <div>
+                    <h4>{item.title}</h4>
+                    <p>{item.content}</p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="item-actions">
-                <button
-                  type="button"
-                  className="action-button"
-                  onClick={() => startEditing(item)}
-                >
-                  <Pencil size={14} />
-                  تعديل
-                </button>
+                <div className="am-badges">
+                  <span
+                    className={`am-badge ${
+                      item.is_published ? "published" : ""
+                    }`}
+                  >
+                    {item.is_published ? "منشور" : "مسودة"}
+                  </span>
 
-                <button
-                  type="button"
-                  className="action-button publish-button"
-                  onClick={() => togglePublish(item)}
-                >
-                  <Send size={14} />
-                  {item.is_published ? "إلغاء النشر" : "نشر"}
-                </button>
-
-                <button
-                  type="button"
-                  className="action-button delete-button"
-                  disabled={deleting === item.id}
-                  onClick={() => deleteAnnouncement(item.id)}
-                >
-                  {deleting === item.id ? (
-                    <LoaderCircle size={14} />
-                  ) : (
-                    <Trash2 size={14} />
+                  {item.show_on_homepage && (
+                    <span className="am-badge home">
+                      يظهر في الصفحة الرئيسية
+                    </span>
                   )}
-                  حذف
-                </button>
+                </div>
+
+                <div className="am-card-actions">
+                  <button
+                    type="button"
+                    className="am-small-btn"
+                    onClick={() => editAnnouncement(item)}
+                  >
+                    <Pencil size={14} />
+                    تعديل
+                  </button>
+
+                  <button
+                    type="button"
+                    className="am-small-btn publish"
+                    onClick={() => togglePublish(item)}
+                  >
+                    {item.is_published ? (
+                      <>
+                        <EyeOff size={14} />
+                        إلغاء النشر
+                      </>
+                    ) : (
+                      <>
+                        <Eye size={14} />
+                        نشر الإعلان
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="am-small-btn delete"
+                    onClick={() => deleteAnnouncement(item)}
+                  >
+                    <Trash2 size={14} />
+                    حذف
+                  </button>
+                </div>
               </div>
             </article>
           ))}

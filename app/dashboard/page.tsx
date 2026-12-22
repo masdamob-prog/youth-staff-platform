@@ -14,8 +14,12 @@ import {
   Settings,
   ArrowLeft,
   Sparkles,
+  ChevronDown,
+  FileText,
+  Users,
+  Building2,
+  CircleUserRound,
 } from "lucide-react";
-
 import ProfileEditor from "@/components/ProfileEditor";
 
 const roleNames: Record<string, string> = {
@@ -33,38 +37,44 @@ const sections = [
     icon: BriefcaseBusiness,
     number: "01",
     href: "/dashboard/profile",
+    color: "green",
   },
   {
     title: "وثائقي",
-    description: "الشهادات والوثائق المهنية",
+    description: "الشهادات والوثائق المهنية والإدارية",
     icon: FolderOpen,
     number: "02",
     href: "/dashboard/documents",
+    color: "blue",
   },
   {
     title: "الأنشطة والبرامج",
-    description: "متابعة الأنشطة والبرامج الشبابية",
+    description: "إضافة ومتابعة الأنشطة والبرامج الشبابية",
     icon: CalendarDays,
     number: "03",
+    color: "orange",
   },
   {
     title: "الإعلانات",
-    description: "آخر إعلانات ومستجدات القطاع",
+    description: "آخر إعلانات ومستجدات قطاع الشباب",
     icon: Megaphone,
     number: "04",
     href: "/dashboard/announcements",
+    color: "purple",
   },
   {
     title: "المراسلات",
     description: "التواصل مع إدارة المنصة",
     icon: MessagesSquare,
     number: "05",
+    color: "cyan",
   },
   {
     title: "الإشعارات",
     description: "متابعة التنبيهات والإشعارات",
     icon: Bell,
     number: "06",
+    color: "gold",
   },
 ];
 
@@ -75,9 +85,7 @@ export default async function Dashboard() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    redirect("/login");
-  }
+  if (!user) redirect("/login");
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -89,6 +97,15 @@ export default async function Dashboard() {
     redirect("/login");
   }
 
+  // التحقق من صلاحية إضافة الأنشطة والبرامج
+  const { data: activityPermission } = await supabase
+    .from("activity_permissions")
+    .select("id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const hasActivityPermission = !!activityPermission;
+
   const { data: photo } = profile.avatar_path
     ? await supabase.storage
         .from("staff-photos")
@@ -96,478 +113,809 @@ export default async function Dashboard() {
     : { data: null };
 
   const profileData = [
-    ["البريد الإلكتروني", profile.email],
+    ["البريد الإلكتروني", profile.email || user.email],
     ["رقم الهاتف", profile.phone],
     ["الولاية", profile.wilaya],
     ["البلدية", profile.municipality],
     ["المؤسسة", profile.institution],
+    ["المنصب الوظيفي", profile.job_title],
     ["تاريخ الميلاد", profile.birth_date],
     ["تاريخ التوظيف", profile.hire_date],
+    ["الجنس", profile.gender],
   ];
 
   return (
-    <main className="new-dashboard" dir="rtl">
+    <main className="youth-dashboard" dir="rtl">
       <style>{`
-        .new-dashboard {
-          --green: #174c3b;
-          --green-dark: #10392d;
-          --green-light: #eaf3ee;
-          --text: #24352e;
-          --muted: #7c8982;
-          --border: #e9eee9;
-          background: #f5f7f5;
+        .youth-dashboard {
+          --navy: #123c36;
+          --green: #087f70;
+          --teal: #079b91;
+          --muted: #7b8985;
+          --border: #e8efeb;
           min-height: 100vh;
-          color: var(--text);
+          background: #f4f7f5;
+          color: #263b35;
           font-family: inherit;
         }
-        .new-dashboard * { box-sizing: border-box; }
 
-        .new-container {
-          max-width: 1200px;
-          margin: auto;
-          padding: 32px 24px 60px;
+        .youth-dashboard * {
+          box-sizing: border-box;
         }
 
-        .new-hero {
-          background: linear-gradient(120deg, #10392d, #22634a);
-          border-radius: 22px;
-          padding: 34px;
-          color: #fff;
+        .yd-container {
+          width: 100%;
+          max-width: 1240px;
+          margin: auto;
+          padding: 30px 25px 55px;
+        }
+
+        .yd-hero {
           position: relative;
           overflow: hidden;
-          margin-bottom: 28px;
-        }
-        .new-hero:before, .new-hero:after {
-          content: "";
-          position: absolute;
-          border: 1px solid rgba(255,255,255,.10);
-          border-radius: 50%;
-        }
-        .new-hero:before {
-          width: 280px;
-          height: 280px;
-          left: -85px;
-          top: -150px;
-        }
-        .new-hero:after {
-          width: 190px;
-          height: 190px;
-          left: 10px;
-          top: -105px;
-        }
-        .new-hero-content {
-          position: relative;
-          z-index: 1;
-        }
-        .new-hero-label {
-          display: inline-flex;
-          align-items: center;
-          gap: 7px;
-          color: #e6d4a9;
-          font-size: 12px;
-          margin-bottom: 13px;
-        }
-        .new-hero h1 {
-          font-size: clamp(23px, 4vw, 32px);
-          margin: 0 0 12px;
-          font-weight: 800;
-          line-height: 1.5;
-        }
-        .new-hero p {
-          color: #d6e5dc;
-          font-size: 14px;
-          line-height: 1.9;
-          margin: 0;
-          max-width: 650px;
-        }
-
-        .new-section-title {
+          min-height: 245px;
+          border-radius: 25px;
+          padding: 38px 40px;
+          margin-bottom: 30px;
+          color: white;
+          background:
+            radial-gradient(circle at 8% 15%, rgba(255,255,255,.12), transparent 23%),
+            linear-gradient(115deg, #103b35 0%, #087d70 65%, #0a9b8d 100%);
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 12px;
+          gap: 25px;
+          box-shadow: 0 13px 30px rgba(12, 85, 68, .12);
+        }
+
+        .yd-hero::before {
+          content: "";
+          position: absolute;
+          width: 310px;
+          height: 310px;
+          border: 1px solid rgba(255,255,255,.12);
+          border-radius: 50%;
+          left: -100px;
+          top: -170px;
+        }
+
+        .yd-hero::after {
+          content: "";
+          position: absolute;
+          width: 230px;
+          height: 230px;
+          border: 1px solid rgba(255,255,255,.1);
+          border-radius: 50%;
+          left: 15px;
+          bottom: -170px;
+        }
+
+        .yd-hero-content {
+          position: relative;
+          z-index: 2;
+          max-width: 690px;
+        }
+
+        .yd-welcome-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 8px 13px;
+          border: 1px solid rgba(255,255,255,.22);
+          border-radius: 30px;
+          background: rgba(255,255,255,.09);
+          color: #e4f7e9;
+          font-size: 12px;
           margin-bottom: 17px;
         }
-        .new-section-title h2 {
-          color: var(--green-dark);
-          font-size: 20px;
-          margin: 0 0 6px;
-          font-weight: 800;
+
+        .yd-hero h1 {
+          font-size: clamp(24px, 4vw, 34px);
+          line-height: 1.5;
+          font-weight: 850;
+          margin: 0 0 12px;
         }
-        .new-section-title p {
-          color: var(--muted);
-          font-size: 13px;
+
+        .yd-hero p {
+          color: #d9eee7;
+          font-size: 14px;
+          line-height: 2;
+          max-width: 620px;
           margin: 0;
-          line-height: 1.8;
         }
-        .new-title-icon {
-          width: 43px;
-          height: 43px;
-          border-radius: 13px;
-          background: var(--green-light);
+
+        .yd-hero-visual {
+          position: relative;
+          z-index: 1;
+          width: 185px;
+          height: 165px;
+          flex-shrink: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .yd-visual-circle {
+          width: 145px;
+          height: 145px;
+          border-radius: 42px;
+          transform: rotate(-8deg);
+          background: rgba(255,255,255,.12);
+          border: 1px solid rgba(255,255,255,.23);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 15px 35px rgba(0,0,0,.09);
+        }
+
+        .yd-visual-inner {
+          width: 105px;
+          height: 105px;
+          border-radius: 32px;
+          transform: rotate(8deg);
+          background: rgba(255,255,255,.16);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: white;
+        }
+
+        .yd-section-heading {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 15px;
+          margin-bottom: 17px;
+        }
+
+        .yd-heading-text h2 {
+          color: var(--navy);
+          font-size: 20px;
+          font-weight: 850;
+          margin: 0 0 6px;
+        }
+
+        .yd-heading-text p {
+          color: var(--muted);
+          font-size: 12px;
+          line-height: 1.8;
+          margin: 0;
+        }
+
+        .yd-heading-icon {
+          width: 45px;
+          height: 45px;
+          flex-shrink: 0;
+          border-radius: 14px;
+          background: #e5f3ed;
           color: var(--green);
           display: flex;
           align-items: center;
           justify-content: center;
-          flex-shrink: 0;
         }
 
-        .new-profile-card {
-          background: #fff;
+        .yd-profile-card {
+          background: white;
           border: 1px solid var(--border);
-          border-radius: 20px;
-          padding: 25px;
-          margin-bottom: 35px;
-          box-shadow: 0 5px 20px rgba(30, 60, 40, .035);
+          border-radius: 21px;
+          padding: 23px;
+          margin-bottom: 34px;
+          box-shadow: 0 5px 22px rgba(26, 65, 46, .035);
         }
-        .new-profile-head {
+
+        .yd-profile-head {
           display: flex;
           align-items: center;
           gap: 16px;
-          padding-bottom: 23px;
-          border-bottom: 1px solid var(--border);
         }
-        .new-avatar {
+
+        .yd-avatar {
           width: 76px;
           height: 76px;
-          border-radius: 20px;
+          flex-shrink: 0;
           object-fit: cover;
-          border: 3px solid #e7f0e9;
+          border-radius: 21px;
+          border: 3px solid #e6f2eb;
         }
-        .new-avatar-placeholder {
+
+        .yd-avatar-placeholder {
           display: flex;
           align-items: center;
           justify-content: center;
-          background: var(--green-light);
+          background: #eaf4ee;
           color: var(--green);
         }
-        .new-profile-head h2 {
+
+        .yd-profile-name {
+          color: var(--navy);
           font-size: 20px;
+          font-weight: 850;
           margin: 0 0 9px;
-          color: var(--green-dark);
-          font-weight: 800;
         }
-        .new-role {
+
+        .yd-role {
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          background: #f4f7ef;
-          color: #55734b;
-          border: 1px solid #e4ebd9;
           padding: 6px 12px;
           border-radius: 30px;
+          background: #eaf5ef;
+          border: 1px solid #dcece1;
+          color: #28734e;
           font-size: 12px;
-          font-weight: 700;
+          font-weight: 750;
         }
-        .new-data-grid {
+
+        .yd-profile-details {
+          margin-top: 21px;
+          border: 1px solid var(--border);
+          border-radius: 14px;
+          overflow: hidden;
+        }
+
+        .yd-profile-details summary {
+          list-style: none;
+          cursor: pointer;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 12px;
+          padding: 16px 18px;
+          color: var(--navy);
+          background: #f8faf8;
+          font-size: 13px;
+          font-weight: 800;
+        }
+
+        .yd-profile-details summary::-webkit-details-marker {
+          display: none;
+        }
+
+        .yd-profile-details summary:hover {
+          background: #eff7f1;
+        }
+
+        .yd-summary-label {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .yd-details-arrow {
+          color: var(--teal);
+          transition: transform .25s ease;
+          flex-shrink: 0;
+        }
+
+        .yd-profile-details[open] .yd-details-arrow {
+          transform: rotate(180deg);
+        }
+
+        .yd-profile-details[open] summary {
+          border-bottom: 1px solid var(--border);
+        }
+
+        .yd-profile-details-content {
+          padding: 0 17px 19px;
+        }
+
+        .yd-data-grid {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 12px;
-          padding: 23px 0;
+          gap: 11px;
+          padding: 19px 0;
         }
-        .new-data-item {
-          background: #f8faf8;
-          border: 1px solid #eff2ef;
-          border-radius: 12px;
-          padding: 13px 15px;
+
+        .yd-data-item {
           min-width: 0;
+          padding: 13px 14px;
+          border: 1px solid #edf1ee;
+          border-radius: 12px;
+          background: #f8faf8;
         }
-        .new-data-item small {
+
+        .yd-data-item small {
           display: block;
           color: var(--muted);
           font-size: 11px;
           margin-bottom: 8px;
         }
-        .new-data-item strong {
+
+        .yd-data-item strong {
           display: block;
-          color: #31473b;
+          color: #30483e;
           font-size: 13px;
           overflow-wrap: anywhere;
         }
-        .new-profile-note {
+
+        .yd-profile-note {
           display: flex;
           align-items: center;
           gap: 9px;
-          color: #6b806f;
-          background: #f3f8f3;
-          border-radius: 10px;
           padding: 12px 14px;
+          margin: 0 0 20px;
+          border-radius: 11px;
+          background: #f0f7f1;
+          color: #58745f;
           font-size: 12px;
           line-height: 1.8;
-          margin: 0 0 20px;
         }
-        .new-profile-card .profile-edit-form {
+
+        .yd-profile-card .profile-edit-form {
           border-top: 1px solid var(--border);
           padding-top: 20px;
           margin-top: 20px;
         }
-        .new-profile-card .profile-editor-actions {
+
+        .yd-profile-card .profile-editor-actions {
           display: flex;
           align-items: center;
           gap: 12px;
           flex-wrap: wrap;
         }
-        .new-profile-card .btn-primary {
+
+        .yd-profile-card .btn-primary {
           border-radius: 11px;
           font-family: inherit;
         }
 
-        .new-services { margin-top: 36px; }
-        .new-services-grid {
+        .yd-admin-link {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          margin-top: 17px;
+          padding: 12px 17px;
+          border-radius: 11px;
+          background: var(--navy);
+          color: white;
+          text-decoration: none;
+          font-size: 13px;
+          font-weight: 750;
+        }
+
+        .yd-admin-link:hover {
+          background: #087f70;
+        }
+
+        .yd-services {
+          margin-top: 30px;
+        }
+
+        .yd-services-grid {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 16px;
         }
-        .new-service-card {
-          background: #fff;
-          border: 1px solid var(--border);
-          border-radius: 17px;
+
+        .yd-service-card {
+          min-width: 0;
+          min-height: 145px;
           padding: 21px;
           display: flex;
           align-items: flex-start;
           gap: 14px;
-          min-height: 145px;
+          background: white;
+          border: 1px solid var(--border);
+          border-radius: 17px;
           transition: transform .2s, box-shadow .2s, border-color .2s;
         }
-        .new-service-link {
+
+        .yd-service-link {
           color: inherit;
           text-decoration: none;
           cursor: pointer;
         }
-        .new-service-card:hover {
+
+        .yd-service-card:hover {
           transform: translateY(-3px);
-          border-color: #cbded0;
+          border-color: #c6dfd1;
           box-shadow: 0 10px 25px rgba(25, 70, 45, .07);
         }
-        .new-service-icon {
+
+        .yd-service-icon {
           width: 48px;
           height: 48px;
-          border-radius: 14px;
-          background: var(--green-light);
-          color: var(--green);
+          flex-shrink: 0;
           display: flex;
           align-items: center;
           justify-content: center;
-          flex-shrink: 0;
+          border-radius: 14px;
         }
-        .new-service-content {
-          min-width: 0;
+
+        .yd-service-icon.green { background: #e7f4ec; color: #16805b; }
+        .yd-service-icon.blue { background: #eaf1fb; color: #4779bd; }
+        .yd-service-icon.orange { background: #fff2e5; color: #d68b36; }
+        .yd-service-icon.purple { background: #f1edfb; color: #8665bd; }
+        .yd-service-icon.cyan { background: #e7f6f7; color: #3296a0; }
+        .yd-service-icon.gold { background: #fbf4df; color: #b18c34; }
+
+        .yd-service-content {
           flex: 1;
+          min-width: 0;
         }
-        .new-service-content h3 {
-          color: var(--green-dark);
+
+        .yd-service-content h3 {
+          color: var(--navy);
           font-size: 15px;
-          font-weight: 800;
+          font-weight: 850;
           margin: 2px 0 8px;
         }
-        .new-service-content p {
+
+        .yd-service-content p {
           color: var(--muted);
           font-size: 12px;
           line-height: 1.8;
           margin: 0 0 13px;
         }
-        .new-service-footer {
+
+        .yd-service-footer {
           display: flex;
-          align-items: center;
           justify-content: space-between;
-          gap: 6px;
-        }
-        .new-service-status {
-          display: inline-block;
-          background: #f5f5f2;
-          color: #858579;
-          border-radius: 20px;
-          padding: 5px 10px;
-          font-size: 10px;
-          font-weight: 700;
-        }
-        .new-service-number {
-          color: #b7c7bb;
-          font-size: 11px;
-          font-weight: 700;
+          align-items: center;
+          gap: 7px;
         }
 
-        .new-settings {
-          background: #fff;
-          border: 1px solid var(--border);
-          border-radius: 17px;
-          padding: 21px;
-          margin-top: 28px;
+        .yd-service-status {
+          display: inline-block;
+          padding: 5px 10px;
+          border-radius: 20px;
+          background: #eff7f1;
+          color: #31805c;
+          font-size: 10px;
+          font-weight: 750;
+        }
+
+        .yd-service-status.soon {
+          background: #f5f5f2;
+          color: #858579;
+        }
+
+        .yd-service-number {
+          color: #b7c7bb;
+          font-size: 11px;
+          font-weight: 750;
+        }
+
+        .yd-info-strip {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 13px;
+          margin-top: 27px;
+        }
+
+        .yd-info-item {
           display: flex;
           align-items: center;
-          gap: 15px;
+          gap: 12px;
+          padding: 16px;
+          background: white;
+          border: 1px solid var(--border);
+          border-radius: 14px;
         }
-        .new-settings-icon {
-          width: 46px;
-          height: 46px;
-          background: #f5f3e9;
-          color: #a48642;
-          border-radius: 13px;
+
+        .yd-info-icon {
+          width: 40px;
+          height: 40px;
           display: flex;
           align-items: center;
           justify-content: center;
           flex-shrink: 0;
+          border-radius: 12px;
+          background: #edf5ef;
+          color: var(--green);
         }
-        .new-settings h3 {
-          color: var(--green-dark);
+
+        .yd-info-item strong {
+          display: block;
+          color: var(--navy);
+          font-size: 12px;
+          margin-bottom: 4px;
+        }
+
+        .yd-info-item span {
+          display: block;
+          color: var(--muted);
+          font-size: 10px;
+          line-height: 1.6;
+        }
+
+        .yd-settings {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          padding: 20px;
+          margin-top: 26px;
+          background: white;
+          border: 1px solid var(--border);
+          border-radius: 16px;
+        }
+
+        .yd-settings-icon {
+          width: 45px;
+          height: 45px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          border-radius: 13px;
+          background: #f6f2e7;
+          color: #a48642;
+        }
+
+        .yd-settings h3 {
+          color: var(--navy);
           font-size: 14px;
           margin: 0 0 6px;
         }
-        .new-settings p {
+
+        .yd-settings p {
           color: var(--muted);
           font-size: 12px;
           line-height: 1.8;
           margin: 0;
         }
-        .new-admin-link {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          text-decoration: none;
-          background: var(--green);
-          color: #fff;
-          border-radius: 11px;
-          padding: 12px 17px;
-          font-size: 13px;
-          font-weight: 700;
-          margin-top: 18px;
-        }
-        .new-admin-link:hover { background: var(--green-dark); }
-        .new-footer {
+
+        .yd-footer {
           text-align: center;
-          color: #99a59d;
+          color: #9aa7a0;
           font-size: 11px;
-          padding: 30px 10px 0;
+          padding: 28px 10px 0;
         }
 
-        @media (max-width: 800px) {
-          .new-services-grid {
+        @media (max-width: 850px) {
+          .yd-services-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
-          .new-data-grid {
+
+          .yd-data-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .yd-hero-visual {
+            width: 135px;
+          }
+
+          .yd-visual-circle {
+            width: 115px;
+            height: 115px;
+          }
+
+          .yd-visual-inner {
+            width: 85px;
+            height: 85px;
           }
         }
-        @media (max-width: 520px) {
-          .new-container { padding: 20px 13px 40px; }
-          .new-hero { padding: 25px 20px; border-radius: 17px; }
-          .new-profile-card { padding: 17px 14px; border-radius: 16px; }
-          .new-profile-head h2 { font-size: 17px; }
-          .new-avatar { width: 65px; height: 65px; border-radius: 16px; }
-          .new-data-grid { gap: 8px; }
-          .new-data-item { padding: 11px; }
-          .new-data-item strong { font-size: 12px; }
-          .new-services-grid { grid-template-columns: 1fr; gap: 11px; }
-          .new-service-card { min-height: 120px; padding: 17px; }
-          .new-section-title h2 { font-size: 18px; }
-          .new-settings { padding: 16px; }
+
+        @media (max-width: 560px) {
+          .yd-container {
+            padding: 19px 13px 38px;
+          }
+
+          .yd-hero {
+            min-height: auto;
+            padding: 26px 20px;
+            border-radius: 18px;
+          }
+
+          .yd-hero-visual {
+            display: none;
+          }
+
+          .yd-hero h1 {
+            font-size: 24px;
+          }
+
+          .yd-hero p {
+            font-size: 12px;
+          }
+
+          .yd-profile-card {
+            padding: 17px 14px;
+          }
+
+          .yd-profile-name {
+            font-size: 17px;
+          }
+
+          .yd-avatar {
+            width: 65px;
+            height: 65px;
+            border-radius: 17px;
+          }
+
+          .yd-data-grid {
+            gap: 8px;
+          }
+
+          .yd-data-item {
+            padding: 11px;
+          }
+
+          .yd-data-item strong {
+            font-size: 12px;
+          }
+
+          .yd-services-grid {
+            grid-template-columns: 1fr;
+            gap: 11px;
+          }
+
+          .yd-service-card {
+            min-height: 120px;
+            padding: 17px;
+          }
+
+          .yd-info-strip {
+            grid-template-columns: 1fr;
+          }
+
+          .yd-section-heading h2 {
+            font-size: 18px;
+          }
+
+          .yd-settings {
+            padding: 16px;
+          }
         }
       `}</style>
 
-      <div className="new-container">
-        <section className="new-hero">
-          <div className="new-hero-content">
-            <div className="new-hero-label">
+      <div className="yd-container">
+        <section className="yd-hero">
+          <div className="yd-hero-content">
+            <div className="yd-welcome-label">
               <Sparkles size={15} />
               مرحباً بك في فضائك المهني
             </div>
-            <h1>أهلاً وسهلاً، {profile.full_name || "إطارنا العزيز"}</h1>
+
+            <h1>
+              أهلاً وسهلاً، {profile.full_name || "إطارنا العزيز"}
+            </h1>
+
             <p>
-              فضاؤك المهني الخاص لمتابعة مسارك الوظيفي،
-              والاطلاع على الوثائق والأنشطة والإعلانات
-              وكل ما يتعلق بقطاع الشباب.
+              فضاء إطارات الشباب منصتك المهنية الرقمية الموحدة.
+              تابع مسارك الوظيفي، واطلع على وثائقك وإعلاناتك،
+              واستفد من الخدمات المتاحة في مكان واحد.
             </p>
+          </div>
+
+          <div className="yd-hero-visual" aria-hidden="true">
+            <div className="yd-visual-circle">
+              <div className="yd-visual-inner">
+                <Users size={53} strokeWidth={1.4} />
+              </div>
+            </div>
           </div>
         </section>
 
         <section>
-          <div className="new-section-title">
-            <div>
-              <h2>ملفي المهني</h2>
-              <p>معلوماتك الشخصية والمهنية في مكان واحد</p>
+          <div className="yd-section-heading">
+            <div className="yd-heading-text">
+              <h2>حسابي المهني</h2>
+              <p>بيانات حسابك الشخصي والمهني</p>
             </div>
-            <div className="new-title-icon">
+            <div className="yd-heading-icon">
               <UserRound size={23} />
             </div>
           </div>
 
-          <div className="new-profile-card">
-            <div className="new-profile-head">
+          <div className="yd-profile-card">
+            <div className="yd-profile-head">
               {photo?.signedUrl ? (
                 <img
                   src={photo.signedUrl}
                   alt="الصورة الشخصية"
-                  className="new-avatar"
+                  className="yd-avatar"
                 />
               ) : (
-                <div className="new-avatar new-avatar-placeholder">
-                  <UserRound size={34} />
+                <div className="yd-avatar yd-avatar-placeholder">
+                  <CircleUserRound size={35} />
                 </div>
               )}
 
               <div>
-                <h2>{profile.full_name || "الإطار"}</h2>
-                <span className="new-role">
+                <h2 className="yd-profile-name">
+                  {profile.full_name || "الإطار"}
+                </h2>
+                <span className="yd-role">
                   <ShieldCheck size={14} />
                   {roleNames[profile.role] || "إطار"}
                 </span>
               </div>
             </div>
 
-            <div className="new-data-grid">
-              {profileData.map(([key, value]) => (
-                <div className="new-data-item" key={key}>
-                  <small>{key}</small>
-                  <strong>{value || "غير مضاف"}</strong>
+            <details className="yd-profile-details">
+              <summary>
+                <span className="yd-summary-label">
+                  <UserRound size={19} />
+                  عرض وتعديل المعلومات الشخصية والمهنية
+                </span>
+                <ChevronDown size={21} className="yd-details-arrow" />
+              </summary>
+
+              <div className="yd-profile-details-content">
+                <div className="yd-data-grid">
+                  {profileData.map(([key, value]) => (
+                    <div className="yd-data-item" key={key}>
+                      <small>{key}</small>
+                      <strong>{value || "غير مضاف"}</strong>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
 
-            <p className="new-profile-note">
-              <ShieldCheck size={17} />
-              تُدار الرتبة والصلاحيات من طرف مسؤول المنصة لضمان حماية بيانات الحساب.
-            </p>
+                <p className="yd-profile-note">
+                  <ShieldCheck size={17} />
+                  تُدار الرتبة والصلاحيات من طرف مسؤول المنصة حفاظاً على
+                  تنظيم الحسابات وحماية بياناتها.
+                </p>
 
-            <ProfileEditor profile={profile} userId={user.id} />
+                <ProfileEditor profile={profile} userId={user.id} />
+
+                {profile.role === "platform_admin" && (
+                  <Link href="/admin" className="yd-admin-link">
+                    <Settings size={17} />
+                    فتح لوحة مسؤول المنصة
+                    <ArrowLeft size={16} />
+                  </Link>
+                )}
+              </div>
+            </details>
 
             {profile.role === "platform_admin" && (
-              <Link href="/admin" className="new-admin-link">
+              <Link href="/admin" className="yd-admin-link">
                 <Settings size={17} />
-                فتح لوحة مسؤول المنصة
+                إدارة مسؤول المنصة
                 <ArrowLeft size={16} />
               </Link>
             )}
           </div>
         </section>
 
-        <section className="new-services">
-          <div className="new-section-title">
-            <div>
+        <section className="yd-services">
+          <div className="yd-section-heading">
+            <div className="yd-heading-text">
               <h2>فضائي المهني</h2>
-              <p>اكتشف الخدمات والأقسام المهنية المتاحة ضمن المنصة</p>
+              <p>جميع الخدمات والأقسام المهنية الخاصة بك</p>
             </div>
-            <div className="new-title-icon">
+            <div className="yd-heading-icon">
               <BriefcaseBusiness size={23} />
             </div>
           </div>
 
-          <div className="new-services-grid">
+          <div className="yd-services-grid">
             {sections.map((section) => {
               const Icon = section.icon;
 
-              const cardContent = (
+              // لا يظهر رابط الأنشطة إلا لصاحب الصلاحية
+              const sectionHref =
+                section.title === "الأنشطة والبرامج"
+                  ? hasActivityPermission
+                    ? "/dashboard/activities"
+                    : undefined
+                  : section.href;
+
+              const content = (
                 <>
-                  <div className="new-service-icon">
+                  <div className={`yd-service-icon ${section.color}`}>
                     <Icon size={23} />
                   </div>
-                  <div className="new-service-content">
+
+                  <div className="yd-service-content">
                     <h3>{section.title}</h3>
                     <p>{section.description}</p>
-                    <div className="new-service-footer">
-                      <span className="new-service-status">
-                        {section.href ? "فتح القسم" : "قريباً"}
+
+                    <div className="yd-service-footer">
+                      <span
+                        className={`yd-service-status ${
+                          sectionHref ? "" : "soon"
+                        }`}
+                      >
+                        {sectionHref
+                          ? "الدخول إلى القسم"
+                          : section.title === "الأنشطة والبرامج"
+                            ? "غير متاح حالياً"
+                            : "قريباً"}
                       </span>
-                      <span className="new-service-number">
+                      <span className="yd-service-number">
                         {section.number}
                       </span>
                     </div>
@@ -575,36 +923,69 @@ export default async function Dashboard() {
                 </>
               );
 
-              return section.href ? (
+              return sectionHref ? (
                 <Link
-                  href={section.href}
-                  className="new-service-card new-service-link"
+                  href={sectionHref}
+                  className="yd-service-card yd-service-link"
                   key={section.title}
                 >
-                  {cardContent}
+                  {content}
                 </Link>
               ) : (
-                <article className="new-service-card" key={section.title}>
-                  {cardContent}
+                <article className="yd-service-card" key={section.title}>
+                  {content}
                 </article>
               );
             })}
           </div>
         </section>
 
-        <section className="new-settings">
-          <div className="new-settings-icon">
+        <section className="yd-info-strip">
+          <div className="yd-info-item">
+            <div className="yd-info-icon">
+              <ShieldCheck size={21} />
+            </div>
+            <div>
+              <strong>فضاء مهني آمن</strong>
+              <span>حماية وتنظيم بيانات الحساب</span>
+            </div>
+          </div>
+
+          <div className="yd-info-item">
+            <div className="yd-info-icon">
+              <Building2 size={21} />
+            </div>
+            <div>
+              <strong>قطاع الشباب</strong>
+              <span>خدمات رقمية موحدة للإطارات</span>
+            </div>
+          </div>
+
+          <div className="yd-info-item">
+            <div className="yd-info-icon">
+              <FileText size={21} />
+            </div>
+            <div>
+              <strong>ملفك المهني</strong>
+              <span>وثائقك ومعلوماتك في مكان واحد</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="yd-settings">
+          <div className="yd-settings-icon">
             <Settings size={22} />
           </div>
           <div>
             <h3>إعدادات الحساب</h3>
             <p>
-              يمكنك تحديث معلوماتك الشخصية والمهنية وصورتك من خلال قسم ملفي المهني.
+              يمكنك تحديث معلوماتك الشخصية والمهنية وصورتك من خلال
+              قسم حسابي المهني.
             </p>
           </div>
         </section>
 
-        <footer className="new-footer">
+        <footer className="yd-footer">
           فضاء إطارات الشباب © جميع الحقوق محفوظة
         </footer>
       </div>

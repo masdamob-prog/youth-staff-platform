@@ -1,5 +1,6 @@
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import {
   createStaffAccount,
@@ -16,6 +17,8 @@ import {
   UserCog,
   Megaphone,
   ChevronDown,
+  ShieldCheck,
+  ShieldX,
 } from "lucide-react";
 
 const roles = [
@@ -87,6 +90,118 @@ export default async function AdminPage() {
     .select("*", { count: "exact", head: true })
     .eq("status", "active");
 
+  const { data: activityPermissions, error: permissionsError } =
+    await supabase
+      .from("activity_permissions")
+      .select("user_id");
+
+  console.log("ACTIVITY PERMISSIONS:", activityPermissions);
+  console.log("PERMISSIONS ERROR:", permissionsError);
+
+  async function grantActivityPermission(formData: FormData) {
+    "use server";
+
+    const adminSupabase = await createClient();
+
+    const {
+      data: { user: adminUser },
+    } = await adminSupabase.auth.getUser();
+
+    if (!adminUser) redirect("/login");
+
+    const { data: adminProfile } = await adminSupabase
+      .from("profiles")
+      .select("role,status")
+      .eq("id", adminUser.id)
+      .single();
+
+    if (
+      adminProfile?.role !== "platform_admin" ||
+      adminProfile?.status !== "active"
+    ) {
+      throw new Error("غير مصرح لك بتنفيذ هذا الإجراء.");
+    }
+
+    const targetId = String(formData.get("user_id") || "");
+
+    if (!targetId) {
+      throw new Error("معرف الإطار غير صالح.");
+    }
+
+    const { data: target } = await adminSupabase
+      .from("profiles")
+      .select("id,role,status")
+      .eq("id", targetId)
+      .single();
+
+    if (
+      !target ||
+      target.role === "platform_admin" ||
+      target.status !== "active"
+    ) {
+      throw new Error("يمكن منح الصلاحية للإطارات النشطة فقط.");
+    }
+
+    const { error } = await adminSupabase
+      .from("activity_permissions")
+      .insert({
+        user_id: targetId,
+        granted_by: adminUser.id,
+      });
+
+    if (error && error.code !== "23505") {
+      throw new Error("تعذر منح الصلاحية: " + error.message);
+    }
+
+    revalidatePath("/admin");
+    revalidatePath("/dashboard");
+  }
+
+  async function revokeActivityPermission(formData: FormData) {
+    "use server";
+
+    const adminSupabase = await createClient();
+
+    const {
+      data: { user: adminUser },
+    } = await adminSupabase.auth.getUser();
+
+    if (!adminUser) redirect("/login");
+
+    const { data: adminProfile } = await adminSupabase
+      .from("profiles")
+      .select("role,status")
+      .eq("id", adminUser.id)
+      .single();
+
+    if (
+      adminProfile?.role !== "platform_admin" ||
+      adminProfile?.status !== "active"
+    ) {
+      throw new Error("غير مصرح لك بتنفيذ هذا الإجراء.");
+    }
+
+    const targetId = String(formData.get("user_id") || "");
+
+    if (!targetId) {
+      throw new Error("معرف الإطار غير صالح.");
+    }
+
+    const { error } = await adminSupabase
+      .from("activity_permissions")
+      .delete()
+      .eq("user_id", targetId);
+
+    if (error) {
+      throw new Error("تعذر سحب الصلاحية: " + error.message);
+    }
+
+    revalidatePath("/admin");
+    revalidatePath("/dashboard");
+  }
+
+  const permittedCount = activityPermissions?.length ?? 0;
+
   return (
     <main className="dashboard-page">
       <header className="dash-top">
@@ -125,7 +240,6 @@ export default async function AdminPage() {
           </div>
         </div>
 
-        {/* إنشاء حساب إطار */}
         <section className="admin-box">
           <h2>
             <UserPlus /> إنشاء حساب إطار مباشرة
@@ -179,7 +293,6 @@ export default async function AdminPage() {
           </p>
         </section>
 
-        {/* طلبات التسجيل الجديدة */}
         <section className="admin-box">
           <h2>
             <ClipboardCheck /> طلبات التسجيل الجديدة
@@ -204,11 +317,7 @@ export default async function AdminPage() {
 
                   <div className="request-actions">
                     <form action={reviewRegistration}>
-                      <input
-                        type="hidden"
-                        name="id"
-                        value={p.id}
-                      />
+                      <input type="hidden" name="id" value={p.id} />
 
                       <select name="role" aria-label="الرتبة النهائية">
                         {roles.map(([value, label]) => (
@@ -224,27 +333,17 @@ export default async function AdminPage() {
                         value="approve"
                       />
 
-                      <button className="approve">
-                        قبول
-                      </button>
+                      <button className="approve">قبول</button>
                     </form>
 
                     <form action={reviewRegistration}>
-                      <input
-                        type="hidden"
-                        name="id"
-                        value={p.id}
-                      />
-
+                      <input type="hidden" name="id" value={p.id} />
                       <input
                         type="hidden"
                         name="decision"
                         value="reject"
                       />
-
-                      <button className="reject">
-                        رفض
-                      </button>
+                      <button className="reject">رفض</button>
                     </form>
                   </div>
                 </article>
@@ -253,7 +352,137 @@ export default async function AdminPage() {
           )}
         </section>
 
-        {/* جميع الإطارات - قسم قابل للطي */}
+        {/* صلاحيات الأنشطة والبرامج - قابل للطي */}
+        <details className="admin-box staff-collapsible activity-collapsible">
+          <summary
+            style={{
+              cursor: "pointer",
+              listStyle: "none",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "12px",
+            }}
+          >
+            <h2 style={{ margin: 0 }}>
+              <ShieldCheck />
+              صلاحيات إضافة الأنشطة والبرامج
+              <span
+                style={{
+                  fontSize: "12px",
+                  color: "#079b91",
+                  marginRight: "8px",
+                }}
+              >
+                ({permittedCount})
+              </span>
+            </h2>
+
+            <ChevronDown
+              size={22}
+              className="staff-chevron"
+              style={{
+                color: "#079b91",
+                flexShrink: 0,
+              }}
+            />
+          </summary>
+
+          <p className="muted tiny">
+            حدد الإطارات التي تسمح لها بإضافة الأنشطة والبرامج
+            وإرسالها إلى مسؤول المنصة للمراجعة والموافقة قبل النشر.
+          </p>
+
+          <div className="activity-permission-summary">
+            <ShieldCheck size={21} />
+            <span>عدد الإطارات المصرح لها بالإضافة:</span>
+            <strong>{permittedCount}</strong>
+          </div>
+
+          {permissionsError ? (
+            <p className="empty">
+              تعذر تحميل صلاحيات الأنشطة. تحقق من إعدادات قاعدة البيانات.
+            </p>
+          ) : !staff?.length ? (
+            <p className="empty">
+              لا توجد إطارات مسجلة حالياً.
+            </p>
+          ) : (
+            <div className="request-list">
+              {staff.map((p) => {
+                const hasPermission =
+                  activityPermissions?.some(
+                    (permission) => permission.user_id === p.id
+                  ) ?? false;
+
+                const isActive = p.status === "active";
+
+                return (
+                  <article className="request" key={p.id}>
+                    <div>
+                      <b>{p.full_name || "اسم غير متوفر"}</b>
+
+                      <span>
+                        {p.email || "لا يوجد بريد إلكتروني"}
+                      </span>
+
+                      <small>
+                        الرتبة:{" "}
+                        {roles.find(
+                          ([value]) => value === p.role
+                        )?.[1] || p.role}
+                      </small>
+
+                      <small>
+                        {hasPermission
+                          ? "يملك صلاحية إضافة الأنشطة"
+                          : "لا يملك صلاحية إضافة الأنشطة"}
+                      </small>
+                    </div>
+
+                    <div className="request-actions">
+                      {hasPermission ? (
+                        <form action={revokeActivityPermission}>
+                          <input
+                            type="hidden"
+                            name="user_id"
+                            value={p.id}
+                          />
+
+                          <button type="submit" className="reject">
+                            <ShieldX size={16} />
+                            سحب الصلاحية
+                          </button>
+                        </form>
+                      ) : (
+                        <form action={grantActivityPermission}>
+                          <input
+                            type="hidden"
+                            name="user_id"
+                            value={p.id}
+                          />
+
+                          <button
+                            type="submit"
+                            className="approve"
+                            disabled={!isActive}
+                          >
+                            <ShieldCheck size={16} />
+                            {isActive
+                              ? "منح صلاحية الإضافة"
+                              : "الحساب غير مفعل"}
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </details>
+
+        {/* جميع الإطارات */}
         <details className="admin-box staff-collapsible">
           <summary
             style={{
@@ -287,34 +516,6 @@ export default async function AdminPage() {
               }}
             />
           </summary>
-
-          <style>{`
-            .staff-collapsible {
-              overflow: hidden;
-            }
-
-            .staff-collapsible > summary {
-              outline: none;
-            }
-
-            .staff-collapsible > summary::-webkit-details-marker {
-              display: none;
-            }
-
-            .staff-collapsible[open] > summary {
-              padding-bottom: 20px;
-              border-bottom: 1px solid #e8efeb;
-              margin-bottom: 18px;
-            }
-
-            .staff-collapsible .staff-chevron {
-              transition: transform .2s ease;
-            }
-
-            .staff-collapsible[open] .staff-chevron {
-              transform: rotate(180deg);
-            }
-          `}</style>
 
           {!staff?.length ? (
             <p className="empty">
@@ -402,6 +603,62 @@ export default async function AdminPage() {
 
           <AnnouncementManager />
         </section>
+
+        <style>{`
+          .staff-collapsible {
+            overflow: hidden;
+          }
+
+          .staff-collapsible > summary {
+            outline: none;
+          }
+
+          .staff-collapsible > summary::-webkit-details-marker {
+            display: none;
+          }
+
+          .staff-collapsible[open] > summary {
+            padding-bottom: 20px;
+            border-bottom: 1px solid #e8efeb;
+            margin-bottom: 18px;
+          }
+
+          .staff-collapsible .staff-chevron {
+            transition: transform .2s ease;
+          }
+
+          .staff-collapsible[open] .staff-chevron {
+            transform: rotate(180deg);
+          }
+
+          .activity-permission-summary {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 16px;
+            margin: 18px 0;
+            border-radius: 12px;
+            background: #effaf8;
+            color: #087e75;
+          }
+
+          .activity-permission-summary strong {
+            margin-right: auto;
+            font-size: 20px;
+          }
+
+          .request-actions button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+          }
+
+          .request-actions button:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+          }
+        `}</style>
       </section>
     </main>
   );
