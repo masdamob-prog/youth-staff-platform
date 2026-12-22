@@ -30,10 +30,21 @@ export default function LoginPage() {
       });
 
     if (loginError) {
+      console.error("LOGIN ERROR:", loginError.message);
       setError("تعذر تسجيل الدخول. تحقق من البريد الإلكتروني وكلمة المرور.");
       setBusy(false);
       return;
     }
+
+    // فحص حفظ جلسة تسجيل الدخول
+    const { data: sessionCheck, error: sessionCheckError } =
+      await supabase.auth.getSession();
+
+    console.log("LOGIN SESSION CHECK:", {
+      hasSession: !!sessionCheck.session,
+      sessionUserId: sessionCheck.session?.user?.id ?? null,
+      error: sessionCheckError?.message ?? null,
+    });
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")

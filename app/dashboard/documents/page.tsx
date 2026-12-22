@@ -14,13 +14,7 @@ export default async function DocumentsPage() {
     error: authError,
   } = await supabase.auth.getUser();
 
-  console.log("DOCUMENTS AUTH:", {
-    userId: user?.id ?? null,
-    error: authError?.message ?? null,
-  });
-
-  if (!user) {
-    console.log("DOCUMENTS REDIRECT: no authenticated user");
+  if (authError || !user) {
     redirect("/login");
   }
 
@@ -29,11 +23,6 @@ export default async function DocumentsPage() {
     .select("id, status")
     .eq("id", user.id)
     .maybeSingle();
-
-  console.log("DOCUMENTS PROFILE:", {
-    profile,
-    error: profileError?.message ?? null,
-  });
 
   if (profileError) {
     throw new Error(`تعذر قراءة الملف الشخصي: ${profileError.message}`);
@@ -44,7 +33,6 @@ export default async function DocumentsPage() {
   }
 
   if (profile.status !== "active") {
-    console.log("DOCUMENTS REDIRECT: account is not active", profile.status);
     redirect("/login");
   }
 
@@ -82,60 +70,149 @@ export default async function DocumentsPage() {
       <style>{`
         .documents-page {
           min-height: 100vh;
-          background: #f5f7f5;
-          color: #24352e;
-          padding: 34px 18px 60px;
+          box-sizing: border-box;
+          background:
+            radial-gradient(ellipse at 90% 0%, rgba(7,155,145,.09), transparent 34%),
+            linear-gradient(180deg, #f5f9f8 0%, #f8fafb 100%);
+          color: #243b46;
+          padding: 30px 22px 72px;
           font-family: inherit;
         }
+
         .documents-wrap {
           width: min(100%, 1050px);
           margin: 0 auto;
         }
+
         .documents-back {
           display: inline-flex;
           align-items: center;
-          gap: 8px;
-          color: #174c3b;
+          gap: 9px;
+          min-height: 38px;
+          color: #315b63;
           text-decoration: none;
           font-size: 13px;
-          font-weight: 700;
-          margin-bottom: 22px;
+          font-weight: 750;
+          margin: 0 0 18px;
+          padding: 0 3px;
+          transition: color .2s ease, gap .2s ease;
         }
+
+        .documents-back:hover {
+          color: #079b91;
+          gap: 13px;
+        }
+
         .documents-hero {
+          position: relative;
+          isolation: isolate;
           display: flex;
           align-items: center;
-          gap: 17px;
-          background: linear-gradient(120deg, #10392d, #22634a);
-          color: white;
-          padding: 27px;
-          border-radius: 20px;
-          margin-bottom: 22px;
+          gap: 19px;
+          min-height: 132px;
+          box-sizing: border-box;
+          overflow: hidden;
+          background: linear-gradient(115deg, #092f3b 0%, #10515a 58%, #087e77 100%);
+          color: #fff;
+          padding: 27px 30px;
+          border-radius: 21px;
+          margin-bottom: 23px;
+          box-shadow: 0 13px 30px rgba(9,47,59,.12);
         }
+
+        .documents-hero::before,
+        .documents-hero::after {
+          content: "";
+          position: absolute;
+          z-index: -1;
+          border: 1px solid rgba(255,255,255,.10);
+          border-radius: 50%;
+          pointer-events: none;
+        }
+
+        .documents-hero::before {
+          width: 260px;
+          height: 260px;
+          left: -90px;
+          top: -150px;
+        }
+
+        .documents-hero::after {
+          width: 190px;
+          height: 190px;
+          left: 40px;
+          bottom: -145px;
+        }
+
         .documents-hero-icon {
-          width: 58px;
-          height: 58px;
-          border-radius: 16px;
-          background: rgba(255,255,255,.13);
+          width: 62px;
+          height: 62px;
+          border-radius: 17px;
+          background: rgba(255,255,255,.14);
+          border: 1px solid rgba(255,255,255,.12);
           display: grid;
           place-items: center;
           flex-shrink: 0;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
         }
+
         .documents-hero h1 {
-          font-size: 25px;
-          margin: 0 0 7px;
-          font-weight: 800;
+          font-size: 27px;
+          margin: 0 0 8px;
+          font-weight: 850;
+          letter-spacing: -.3px;
         }
+
         .documents-hero p {
           margin: 0;
-          color: #d6e5dc;
+          color: #d8eeeb;
           font-size: 13px;
-          line-height: 1.8;
+          line-height: 1.9;
         }
-        @media (max-width: 520px) {
-          .documents-page { padding: 22px 13px 40px; }
-          .documents-hero { padding: 21px 17px; gap: 12px; }
-          .documents-hero h1 { font-size: 21px; }
-          .documents-hero-icon { width: 49px; height: 49px; }
+
+        .documents-content {
+          background: rgba(255,255,255,.72);
+          border: 1px solid #e3eeee;
+          border-radius: 21px;
+          padding: 22px;
+          box-shadow: 0 10px 30px rgba(9,47,59,.045);
+        }
+
+        @media (max-width: 600px) {
+          .documents-page {
+            padding: 19px 13px 45px;
+          }
+
+          .documents-back {
+            margin-bottom: 13px;
+          }
+
+          .documents-hero {
+            min-height: 112px;
+            padding: 21px 17px;
+            gap: 13px;
+            border-radius: 17px;
+            margin-bottom: 15px;
+          }
+
+          .documents-hero h1 {
+            font-size: 22px;
+          }
+
+          .documents-hero p {
+            font-size: 11px;
+          }
+
+          .documents-hero-icon {
+            width: 51px;
+            height: 51px;
+            border-radius: 14px;
+          }
+
+          .documents-content {
+            padding: 13px;
+            border-radius: 16px;
+          }
         }
       `}</style>
 
@@ -147,7 +224,7 @@ export default async function DocumentsPage() {
 
         <header className="documents-hero">
           <div className="documents-hero-icon">
-            <FolderOpen size={29} />
+            <FolderOpen size={30} />
           </div>
           <div>
             <h1>وثائقي</h1>
@@ -155,7 +232,9 @@ export default async function DocumentsPage() {
           </div>
         </header>
 
-        <DocumentsManager userId={user.id} initialDocuments={documents} />
+        <div className="documents-content">
+          <DocumentsManager userId={user.id} initialDocuments={documents} />
+        </div>
       </div>
     </main>
   );
