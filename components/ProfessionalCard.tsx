@@ -37,9 +37,7 @@ export default function ProfessionalCard({
     .toUpperCase()}`;
 
   useEffect(() => {
-    setVerificationUrl(
-      `${window.location.origin}/verify/${profile.id}`
-    );
+    setVerificationUrl(`${window.location.origin}/verify/${profile.id}`);
   }, [profile.id]);
 
   return (
@@ -196,6 +194,7 @@ export default function ProfessionalCard({
           border-radius: 14px;
           background: rgba(255, 255, 255, 0.12);
           font-size: 28px;
+          flex-shrink: 0;
         }
 
         .pc-brand h2 {
@@ -220,6 +219,7 @@ export default function ProfessionalCard({
           background: rgba(255, 255, 255, 0.12);
           font-size: 12px;
           white-space: nowrap;
+          flex-shrink: 0;
         }
 
         .pc-status span {
@@ -281,6 +281,7 @@ export default function ProfessionalCard({
           grid-template-columns: 145px minmax(0, 1fr);
           align-items: center;
           gap: 12px;
+          min-width: 0;
         }
 
         .pc-label {
@@ -362,140 +363,183 @@ export default function ProfessionalCard({
 
         @media (max-width: 600px) {
           .pc-card {
-            padding: 12px;
-            border-radius: 14px;
+            padding: 10px;
+            border-radius: 13px;
           }
 
           .pc-header {
-            gap: 6px;
+            gap: 5px;
           }
 
           .pc-brand {
-            gap: 7px;
+            gap: 6px;
           }
 
           .pc-brand h2 {
-            font-size: 12px;
+            font-size: 11px;
+            margin-bottom: 3px;
           }
 
           .pc-brand p {
-            font-size: 9px;
+            font-size: 8px;
           }
 
           .pc-logo {
-            width: 32px;
-            height: 32px;
-            font-size: 20px;
+            width: 29px;
+            height: 29px;
+            border-radius: 9px;
+            font-size: 18px;
           }
 
           .pc-status {
-            padding: 6px 8px;
-            font-size: 9px;
+            gap: 4px;
+            padding: 5px 7px;
+            font-size: 8px;
+          }
+
+          .pc-status span {
+            width: 6px;
+            height: 6px;
           }
 
           .pc-divider {
-            margin: 9px 0;
+            margin: 7px 0;
           }
 
           .pc-content {
-            grid-template-columns: 85px minmax(0, 1fr);
-            gap: 10px;
+            grid-template-columns: 70px minmax(0, 1fr);
+            gap: 9px;
             padding: 2px 0;
+          }
+
+          .pc-photo-area {
+            padding: 0;
           }
 
           .pc-photo,
           .pc-photo-placeholder {
-            width: 80px;
-            height: 105px;
-            border-radius: 10px;
+            width: 68px;
+            height: 85px;
+            border-width: 2px;
+            border-radius: 8px;
+          }
+
+          .pc-photo-placeholder {
+            font-size: 30px;
           }
 
           .pc-information {
-            gap: 9px;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 7px;
           }
 
           .pc-field {
-            grid-template-columns: 95px minmax(0, 1fr);
-            gap: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            justify-content: center;
+            gap: 3px;
+            min-width: 0;
           }
 
           .pc-label {
             justify-content: center;
-            min-height: 29px;
+            min-height: 21px;
             width: 100%;
-            padding: 4px;
-            font-size: 9px;
-            gap: 4px;
-          }
-
-          .pc-label span {
-            font-size: 12px;
-          }
-
-          .pc-field strong {
-            font-size: 11px;
-          }
-
-          .pc-footer {
-            margin-top: 9px;
-            padding-top: 8px;
-            gap: 6px;
-          }
-
-          .pc-note {
+            padding: 2px 3px;
             font-size: 8px;
-          }
-
-          .pc-number {
             gap: 3px;
           }
 
+          .pc-label span {
+            font-size: 10px;
+          }
+
+          .pc-field strong {
+            display: block;
+            width: 100%;
+            font-size: 10px;
+            line-height: 1.3;
+            text-align: center;
+          }
+
+          .pc-footer {
+            margin-top: 7px;
+            padding-top: 6px;
+            gap: 5px;
+          }
+
+          .pc-note {
+            font-size: 7px;
+          }
+
+          .pc-number {
+            gap: 2px;
+          }
+
           .pc-number span {
-            font-size: 9px;
+            font-size: 8px;
           }
 
           .pc-number strong {
-            font-size: 12px;
+            font-size: 11px;
           }
 
           .pc-qr {
-            padding: 3px;
+            padding: 2px;
             gap: 1px;
           }
 
           .pc-qr svg {
-            width: 48px;
-            height: 48px;
+            width: 39px;
+            height: 39px;
           }
 
           .pc-qr span {
-            font-size: 7px;
+            font-size: 6px;
           }
         }
 
         @media (max-width: 360px) {
+          .pc-card {
+            padding: 8px;
+          }
+
           .pc-content {
-            grid-template-columns: 75px minmax(0, 1fr);
-            gap: 7px;
+            grid-template-columns: 58px minmax(0, 1fr);
+            gap: 6px;
           }
 
           .pc-photo,
           .pc-photo-placeholder {
-            width: 70px;
-            height: 95px;
-          }
-
-          .pc-field {
-            grid-template-columns: 85px minmax(0, 1fr);
-            gap: 4px;
-          }
-
-          .pc-field strong {
-            font-size: 10px;
+            width: 56px;
+            height: 75px;
           }
 
           .pc-label {
-            font-size: 8px;
+            font-size: 7px;
+          }
+
+          .pc-field strong {
+            font-size: 9px;
+          }
+
+          .pc-note {
+            font-size: 6px;
+          }
+
+          .pc-number span {
+            font-size: 7px;
+          }
+
+          .pc-number strong {
+            font-size: 10px;
+          }
+
+          .pc-qr svg {
+            width: 34px;
+            height: 34px;
           }
         }
       `}</style>
