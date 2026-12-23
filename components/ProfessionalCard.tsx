@@ -363,184 +363,183 @@ export default function ProfessionalCard({
 
         @media (max-width: 600px) {
           .pc-card {
-            box-sizing: border-box;
-            width: 100%;
-            aspect-ratio: 1.586 / 1;
-            height: auto;
-            padding: 7px;
-            border-radius: 11px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
+            padding: 10px;
+            border-radius: 13px;
           }
 
           .pc-header {
-            flex-shrink: 0;
-            gap: 3px;
+            gap: 5px;
           }
 
           .pc-brand {
-            gap: 4px;
-          }
-
-          .pc-logo {
-            width: 25px;
-            height: 25px;
-            font-size: 15px;
-            border-radius: 7px;
+            gap: 6px;
           }
 
           .pc-brand h2 {
-            font-size: 9px;
-            margin: 0 0 2px;
+            font-size: 11px;
+            margin-bottom: 3px;
           }
 
           .pc-brand p {
-            font-size: 7px;
+            font-size: 8px;
+          }
+
+          .pc-logo {
+            width: 29px;
+            height: 29px;
+            border-radius: 9px;
+            font-size: 18px;
           }
 
           .pc-status {
-            padding: 4px 5px;
-            gap: 3px;
-            font-size: 7px;
+            gap: 4px;
+            padding: 5px 7px;
+            font-size: 8px;
           }
 
           .pc-status span {
-            width: 5px;
-            height: 5px;
+            width: 6px;
+            height: 6px;
           }
 
           .pc-divider {
-            flex-shrink: 0;
-            margin: 3px 0;
+            margin: 7px 0;
           }
 
           .pc-content {
-            flex: 1;
-            min-height: 0;
-            grid-template-columns: 55px minmax(0, 1fr);
-            gap: 6px;
-            padding: 1px 0;
+            grid-template-columns: 70px minmax(0, 1fr);
+            gap: 9px;
+            padding: 2px 0;
           }
 
           .pc-photo-area {
             padding: 0;
-            justify-content: center;
           }
 
           .pc-photo,
           .pc-photo-placeholder {
-            width: 52px;
-            height: 66px;
+            width: 68px;
+            height: 85px;
             border-width: 2px;
-            border-radius: 6px;
+            border-radius: 8px;
           }
 
           .pc-photo-placeholder {
-            font-size: 24px;
+            font-size: 30px;
           }
 
           .pc-information {
-            height: 100%;
-            min-height: 0;
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            grid-template-rows: repeat(2, minmax(0, 1fr));
-            gap: 3px 5px;
+            gap: 7px;
           }
 
           .pc-field {
             display: flex;
-            min-width: 0;
             flex-direction: column;
-            justify-content: center;
             align-items: stretch;
-            gap: 2px;
+            justify-content: center;
+            gap: 3px;
+            min-width: 0;
           }
 
           .pc-label {
-            min-height: 16px;
-            padding: 1px;
-            gap: 2px;
-            font-size: 6px;
-            border-radius: 10px;
+            justify-content: center;
+            min-height: 21px;
+            width: 100%;
+            padding: 2px 3px;
+            font-size: 8px;
+            gap: 3px;
           }
 
           .pc-label span {
-            font-size: 8px;
+            font-size: 10px;
           }
 
           .pc-field strong {
-            font-size: 8px;
-            line-height: 1.15;
+            display: block;
+            width: 100%;
+            font-size: 10px;
+            line-height: 1.3;
             text-align: center;
           }
 
           .pc-footer {
-            flex-shrink: 0;
-            margin-top: 2px;
-            padding-top: 3px;
-            gap: 3px;
+            margin-top: 7px;
+            padding-top: 6px;
+            gap: 5px;
           }
 
           .pc-note {
-            font-size: 5px;
+            font-size: 7px;
           }
 
           .pc-number {
-            gap: 1px;
+            gap: 2px;
           }
 
           .pc-number span {
-            font-size: 6px;
+            font-size: 8px;
           }
 
           .pc-number strong {
-            font-size: 9px;
+            font-size: 11px;
           }
 
           .pc-qr {
-            padding: 1px;
-            gap: 0;
+            padding: 2px;
+            gap: 1px;
           }
 
           .pc-qr svg {
-            width: 27px;
-            height: 27px;
+            width: 39px;
+            height: 39px;
           }
 
           .pc-qr span {
-            font-size: 5px;
+            font-size: 6px;
           }
         }
 
         @media (max-width: 360px) {
           .pc-card {
-            padding: 5px;
+            padding: 8px;
           }
 
           .pc-content {
-            grid-template-columns: 46px minmax(0, 1fr);
-            gap: 4px;
+            grid-template-columns: 58px minmax(0, 1fr);
+            gap: 6px;
           }
 
           .pc-photo,
           .pc-photo-placeholder {
-            width: 44px;
-            height: 58px;
+            width: 56px;
+            height: 75px;
+          }
+
+          .pc-label {
+            font-size: 7px;
           }
 
           .pc-field strong {
+            font-size: 9px;
+          }
+
+          .pc-note {
+            font-size: 6px;
+          }
+
+          .pc-number span {
             font-size: 7px;
           }
 
           .pc-number strong {
-            font-size: 8px;
+            font-size: 10px;
           }
 
           .pc-qr svg {
-            width: 24px;
-            height: 24px;
+            width: 34px;
+            height: 34px;
           }
         }
       `}</style>
