@@ -365,7 +365,7 @@ export default function ProfessionalCard({
           .pc-card {
             box-sizing: border-box;
             width: 100%;
-            aspect-ratio: 2 / 1;
+            aspect-ratio: 1.955 / 1;
             height: auto;
             padding: 7px;
             border-radius: 11px;
