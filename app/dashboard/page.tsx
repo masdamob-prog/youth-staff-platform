@@ -19,6 +19,7 @@ import {
   Users,
   Building2,
   CircleUserRound,
+  CreditCard,
 } from "lucide-react";
 import ProfileEditor from "@/components/ProfileEditor";
 import ProfessionalCard from "@/components/ProfessionalCard";
@@ -480,6 +481,55 @@ export default async function Dashboard() {
           background: #087f70;
         }
 
+        /* البطاقة الإلكترونية القابلة للطي */
+        .yd-electronic-card {
+          margin: 0 0 30px;
+          border: 1px solid #dcebe5;
+          border-radius: 16px;
+          background: white;
+          overflow: hidden;
+          box-shadow: 0 5px 20px rgba(26, 65, 46, .035);
+        }
+
+        .yd-electronic-card summary {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 17px 20px;
+          cursor: pointer;
+          list-style: none;
+          background: #edf7f2;
+          color: #123c36;
+          font-size: 14px;
+          font-weight: 850;
+        }
+
+        .yd-electronic-card summary::-webkit-details-marker {
+          display: none;
+        }
+
+        .yd-electronic-card summary > span:first-child {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .yd-electronic-arrow {
+          color: #087f70;
+          transition: transform .25s ease;
+          flex-shrink: 0;
+        }
+
+        .yd-electronic-card[open] .yd-electronic-arrow {
+          transform: rotate(180deg);
+        }
+
+        .yd-electronic-card-content {
+          padding: 8px 14px 14px;
+          overflow: hidden;
+        }
+
         .yd-services {
           margin-top: 30px;
         }
@@ -759,6 +809,14 @@ export default async function Dashboard() {
           .yd-settings {
             padding: 16px;
           }
+
+          .yd-electronic-card summary {
+            padding: 14px;
+          }
+
+          .yd-electronic-card-content {
+            padding: 5px 7px 10px;
+          }
         }
       `}</style>
 
@@ -873,12 +931,27 @@ export default async function Dashboard() {
           </div>
         </section>
 
-        {/* البطاقة المهنية الإلكترونية */}
+        {/* البطاقة الإلكترونية القابلة للطي */}
         {profile.role !== "platform_admin" && (
-          <ProfessionalCard
-            profile={profile}
-            photoUrl={photo?.signedUrl || null}
-          />
+          <details className="yd-electronic-card">
+            <summary>
+              <span>
+                <CreditCard size={19} />
+                البطاقة الإلكترونية
+              </span>
+              <ChevronDown
+                size={21}
+                className="yd-electronic-arrow"
+              />
+            </summary>
+
+            <div className="yd-electronic-card-content">
+              <ProfessionalCard
+                profile={profile}
+                photoUrl={photo?.signedUrl || null}
+              />
+            </div>
+          </details>
         )}
 
         <section className="yd-services">
