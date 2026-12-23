@@ -2,14 +2,13 @@
 import Link from "next/link";
 import {
   ArrowLeft,
-  ArrowRight,
-  BriefcaseBusiness,
   ShieldCheck,
   Users,
   UserRound,
   ClipboardList,
   Megaphone,
   CalendarDays,
+  ExternalLink,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,7 +17,7 @@ export default async function Home() {
 
   const { data: announcements } = await supabase
     .from("announcements")
-    .select("id,title,content,published_at,created_at")
+    .select("id,title,content,image_path,published_at,created_at")
     .eq("is_published", true)
     .eq("show_on_homepage", true)
     .order("published_at", { ascending: false });
@@ -121,18 +120,8 @@ export default async function Home() {
             background: "#f5f9f7",
           }}
         >
-          <div
-            style={{
-              maxWidth: "1100px",
-              margin: "0 auto",
-            }}
-          >
-            <div
-              style={{
-                textAlign: "center",
-                marginBottom: "30px",
-              }}
-            >
+          <div style={{ maxWidth: "1100px", margin: "0 auto" }}>
+            <div style={{ textAlign: "center", marginBottom: "30px" }}>
               <span
                 style={{
                   color: "#079b91",
@@ -169,106 +158,165 @@ export default async function Home() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
+                gridTemplateColumns:
+                  "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
                 gap: "18px",
+                alignItems: "start",
               }}
             >
-              {announcements.map((announcement) => (
-                <article
-                  key={announcement.id}
-                  style={{
-                    background: "#fff",
-                    border: "1px solid #e4eee8",
-                    borderRadius: "16px",
-                    padding: "24px",
-                    boxShadow: "0 5px 20px rgba(9,47,59,0.04)",
-                  }}
-                >
-                  <div
+              {announcements.map((announcement) => {
+                const imageUrl = announcement.image_path
+                  ? supabase.storage
+                      .from("announcement-images")
+                      .getPublicUrl(announcement.image_path).data.publicUrl
+                  : null;
+
+                return (
+                  <article
+                    key={announcement.id}
                     style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "12px",
-                      marginBottom: "17px",
+                      background: "#fff",
+                      border: "1px solid #e4eee8",
+                      borderRadius: "16px",
+                      overflow: "hidden",
+                      boxShadow: "0 5px 20px rgba(9,47,59,0.04)",
                     }}
                   >
-                    <div
-                      style={{
-                        width: "44px",
-                        height: "44px",
-                        borderRadius: "12px",
-                        background: "#e9f6f2",
-                        color: "#079b91",
-                        display: "grid",
-                        placeItems: "center",
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Megaphone size={22} />
-                    </div>
-
-                    <div>
-                      <span
+                    {imageUrl && (
+                      <a
+                        href={imageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="فتح الصورة بالحجم الكامل"
                         style={{
-                          color: "#079b91",
-                          fontSize: "11px",
-                          fontWeight: 800,
+                          display: "block",
+                          padding: "10px",
+                          background: "#f5f8f8",
+                          textDecoration: "none",
                         }}
                       >
-                        إعلان رسمي
-                      </span>
+                        <img
+                          src={imageUrl}
+                          alt={announcement.title}
+                          loading="lazy"
+                          decoding="async"
+                          style={{
+                            display: "block",
+                            width: "100%",
+                            height: "auto",
+                            maxHeight: "none",
+                            objectFit: "contain",
+                            borderRadius: "10px",
+                            background: "#fff",
+                            cursor: "zoom-in",
+                          }}
+                        />
 
+                        <span
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: "5px",
+                            color: "#71858a",
+                            fontSize: "11px",
+                            marginTop: "7px",
+                          }}
+                        >
+                          <ExternalLink size={13} />
+                          اضغط لعرض الصورة بالحجم الكامل
+                        </span>
+                      </a>
+                    )}
+
+                    <div style={{ padding: "24px" }}>
                       <div
                         style={{
-                          color: "#84928a",
-                          fontSize: "11px",
-                          marginTop: "4px",
                           display: "flex",
                           alignItems: "center",
-                          gap: "5px",
+                          gap: "12px",
+                          marginBottom: "17px",
                         }}
                       >
-                        <CalendarDays size={12} />
+                        <div
+                          style={{
+                            width: "44px",
+                            height: "44px",
+                            borderRadius: "12px",
+                            background: "#e9f6f2",
+                            color: "#079b91",
+                            display: "grid",
+                            placeItems: "center",
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Megaphone size={22} />
+                        </div>
 
-                        {announcement.published_at
-                          ? new Date(
-                              announcement.published_at
-                            ).toLocaleDateString("ar-DZ", {
-                              year: "numeric",
-                              month: "long",
-                              day: "numeric",
-                            })
-                          : "إعلان جديد"}
+                        <div>
+                          <span
+                            style={{
+                              color: "#079b91",
+                              fontSize: "11px",
+                              fontWeight: 800,
+                            }}
+                          >
+                            إعلان رسمي
+                          </span>
+
+                          <div
+                            style={{
+                              color: "#84928a",
+                              fontSize: "11px",
+                              marginTop: "4px",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "5px",
+                            }}
+                          >
+                            <CalendarDays size={12} />
+
+                            {announcement.published_at
+                              ? new Date(
+                                  announcement.published_at
+                                ).toLocaleDateString("ar-DZ", {
+                                  year: "numeric",
+                                  month: "long",
+                                  day: "numeric",
+                                })
+                              : "إعلان جديد"}
+                          </div>
+                        </div>
                       </div>
+
+                      <h3
+                        style={{
+                          color: "#092f3b",
+                          fontSize: "17px",
+                          fontWeight: 800,
+                          margin: "0 0 12px",
+                          lineHeight: 1.8,
+                        }}
+                      >
+                        {announcement.title}
+                      </h3>
+
+                      <p
+                        style={{
+                          color: "#64746c",
+                          fontSize: "13px",
+                          lineHeight: 2,
+                          whiteSpace: "pre-wrap",
+                          overflowWrap: "anywhere",
+                          margin: 0,
+                        }}
+                      >
+                        {announcement.content}
+                      </p>
                     </div>
-                  </div>
-
-                  <h3
-                    style={{
-                      color: "#092f3b",
-                      fontSize: "17px",
-                      fontWeight: 800,
-                      margin: "0 0 12px",
-                      lineHeight: 1.8,
-                    }}
-                  >
-                    {announcement.title}
-                  </h3>
-
-                  <p
-                    style={{
-                      color: "#64746c",
-                      fontSize: "13px",
-                      lineHeight: 2,
-                      whiteSpace: "pre-wrap",
-                      overflowWrap: "anywhere",
-                      margin: 0,
-                    }}
-                  >
-                    {announcement.content}
-                  </p>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>

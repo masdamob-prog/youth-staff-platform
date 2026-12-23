@@ -21,6 +21,7 @@ import {
   CircleUserRound,
 } from "lucide-react";
 import ProfileEditor from "@/components/ProfileEditor";
+import ProfessionalCard from "@/components/ProfessionalCard";
 
 const roleNames: Record<string, string> = {
   educator: "مربي",
@@ -104,8 +105,10 @@ export default async function Dashboard() {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  const hasActivityPermission = !!activityPermission;
+  const hasActivityPermission =
+    profile.role === "platform_admin" || !!activityPermission;
 
+  // جلب الصورة الشخصية
   const { data: photo } = profile.avatar_path
     ? await supabase.storage
         .from("staff-photos")
@@ -870,6 +873,14 @@ export default async function Dashboard() {
           </div>
         </section>
 
+        {/* البطاقة المهنية الإلكترونية */}
+        {profile.role !== "platform_admin" && (
+          <ProfessionalCard
+            profile={profile}
+            photoUrl={photo?.signedUrl || null}
+          />
+        )}
+
         <section className="yd-services">
           <div className="yd-section-heading">
             <div className="yd-heading-text">
@@ -885,7 +896,6 @@ export default async function Dashboard() {
             {sections.map((section) => {
               const Icon = section.icon;
 
-              // لا يظهر رابط الأنشطة إلا لصاحب الصلاحية
               const sectionHref =
                 section.title === "الأنشطة والبرامج"
                   ? hasActivityPermission

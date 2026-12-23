@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -12,6 +13,7 @@ import {
   Megaphone,
   LoaderCircle,
   Home,
+  ExternalLink,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -184,10 +186,7 @@ export default function AnnouncementManager() {
 
         if (updateError) throw updateError;
 
-        if (
-          currentImagePath &&
-          currentImagePath !== nextImagePath
-        ) {
+        if (currentImagePath && currentImagePath !== nextImagePath) {
           await supabase.storage
             .from("announcement-images")
             .remove([currentImagePath]);
@@ -255,9 +254,7 @@ export default function AnnouncementManager() {
       .from("announcements")
       .update({
         is_published: nextStatus,
-        published_at: nextStatus
-          ? new Date().toISOString()
-          : null,
+        published_at: nextStatus ? new Date().toISOString() : null,
       })
       .eq("id", item.id);
 
@@ -405,11 +402,13 @@ export default function AnnouncementManager() {
         }
 
         .am-image-preview {
+          display: block;
           width: 100%;
-          max-height: 240px;
-          object-fit: cover;
+          max-height: 260px;
+          object-fit: contain;
           border-radius: 11px;
           margin-bottom: 12px;
+          background: #edf3f0;
         }
 
         .am-image-actions {
@@ -445,6 +444,9 @@ export default function AnnouncementManager() {
           cursor: pointer;
           font: inherit;
           font-size: 13px;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
         }
 
         .am-check {
@@ -537,11 +539,30 @@ export default function AnnouncementManager() {
           overflow: hidden;
         }
 
+        .am-card-image-link {
+          display: block;
+          padding: 10px;
+          background: #f5f8f8;
+        }
+
         .am-card-image {
           width: 100%;
-          max-height: 190px;
-          object-fit: cover;
+          height: 210px;
+          object-fit: contain;
           display: block;
+          border-radius: 10px;
+          background: #edf3f0;
+          cursor: zoom-in;
+        }
+
+        .am-image-hint {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          color: #71858a;
+          font-size: 11px;
+          margin-top: 7px;
         }
 
         .am-card-body {
@@ -646,6 +667,10 @@ export default function AnnouncementManager() {
           .am-card-top {
             flex-direction: column;
           }
+
+          .am-card-image {
+            height: 180px;
+          }
         }
       `}</style>
 
@@ -668,9 +693,7 @@ export default function AnnouncementManager() {
       )}
 
       <form className="am-form" onSubmit={handleSubmit}>
-        <h3>
-          {editingId ? "تعديل الإعلان" : "إنشاء إعلان جديد"}
-        </h3>
+        <h3>{editingId ? "تعديل الإعلان" : "إنشاء إعلان جديد"}</h3>
 
         <div className="am-field">
           <label>عنوان الإعلان</label>
@@ -792,19 +815,30 @@ export default function AnnouncementManager() {
           <p>جارٍ تحميل الإعلانات...</p>
         </div>
       ) : announcements.length === 0 ? (
-        <div className="am-empty">
-          لا توجد إعلانات حتى الآن.
-        </div>
+        <div className="am-empty">لا توجد إعلانات حتى الآن.</div>
       ) : (
         <div className="am-list">
           {announcements.map((item) => (
             <article className="am-card" key={item.id}>
               {item.image_path && (
-                <img
-                  src={imageUrl(item.image_path)}
-                  alt={item.title}
-                  className="am-card-image"
-                />
+                <a
+                  href={imageUrl(item.image_path)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="am-card-image-link"
+                  title="فتح الصورة بالحجم الكامل"
+                >
+                  <img
+                    src={imageUrl(item.image_path)}
+                    alt={item.title}
+                    className="am-card-image"
+                    loading="lazy"
+                  />
+                  <span className="am-image-hint">
+                    <ExternalLink size={13} />
+                    اضغط لعرض الصورة بالحجم الكامل
+                  </span>
+                </a>
               )}
 
               <div className="am-card-body">
